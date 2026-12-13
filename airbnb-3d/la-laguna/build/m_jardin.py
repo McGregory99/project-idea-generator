@@ -432,7 +432,7 @@ def materials():
 
     def patio(nb):
         p = nb.pos()
-        t = _tiles(nb, 0.33, 0.008, off=(0.115, 0.055))
+        t = _tiles(nb, 0.33, 0.022, off=(0.115, 0.055))         # ~2 cm grout: >=2 texels at bake res
         tile = nb.ramp(t['r'], [(0.0, '#a97055'), (0.35, '#b57a5e'), (0.7, '#bf8465'), (1.0, '#c68a6a')])
         mot = nb.noise(p, 7.0, 4, 0.6)
         tile = nb.mix(nb.maprange(mot, 0.35, 0.72, 0.0, 0.4), tile, '#cf9576')
@@ -445,7 +445,7 @@ def materials():
         crack = nb.math(nb.maprange(ck, 0.0, 0.01, 1.0, 0.0), nb.maprange(t['r2'], 0.955, 0.96, 0.0, 1.0))
         tile = nb.mix(crack, tile, '#3a2318')                                                   # cracked tiles
         tile = nb.mix(nb.maprange(t['d'], 0.003, 0.03, 0.3, 0.0), tile, '#7a5644')               # grimy edges
-        jc = nb.mix(nb.maprange(nb.noise(p, 1.4, 3), 0.42, 0.66, 0.0, 1.0), '#8c8477', '#56553f')
+        jc = nb.mix(nb.maprange(nb.noise(p, 1.4, 3), 0.42, 0.66, 0.0, 1.0), '#6e675c', '#4a4636')   # dark grout
         col = nb.mix(t['j'], tile, jc)
         return nb.mix(nb.maprange(_nz(nb), 0.3, 0.7, 1.0, 0.0), col, '#7a5644')
     M['patio'] = material('jar_patio', base=patio, rough=0.75)
@@ -703,7 +703,7 @@ def lawn_wear(x, z, outline):
 def ground(M):
     outline = lawn_outline()
     # ---------------- patio slab (boolean cuts) ----------------
-    slab = poly_prism(rect_pts(-6.47, -6.82, 6.47, 19.47), 0.0, Y_PATIO, M['patio'], 'jar_patio', dens=1.0)
+    slab = poly_prism(rect_pts(-6.47, -6.82, 6.47, 19.47), 0.0, Y_PATIO, M['patio'], 'jar_patio', dens=1.4)
     cutters = [offset_poly(HOUSE, -0.02), outline]
     cutters += [rect_pts(*_wall_grow(b)) for b in PICON]
     cutters += [rect_pts(2.685, 16.045, 4.515, 17.7), rect_pts(2.62, 17.66, 4.58, 19.6)]

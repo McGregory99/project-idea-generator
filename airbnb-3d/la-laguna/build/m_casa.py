@@ -397,9 +397,9 @@ def step_tile_col(nb):
     return nb.mix(nb.maprange(nb.noise(p, 40.0, 2, 0.5), 0.45, 0.8, 0.0, 0.12), b, '#c07a52')
 
 
-def floor_int_col(nb, c1='#ebe9e4', c2='#dedbd4', mortar='#bab5ac', size=0.45, vein='#cfccc5', off=(0, 0, 0)):
+def floor_int_col(nb, c1='#ebe9e4', c2='#dedbd4', mortar='#a59f95', size=0.45, vein='#cfccc5', off=(0, 0, 0)):
     uv = nb.uv(offset=off)
-    br = nb.brick(uv, c1, c2, mortar, w=size, h=size, offset=0.0, mortar_size=0.0028, smooth=0.25)
+    br = nb.brick(uv, c1, c2, mortar, w=size, h=size, offset=0.0, mortar_size=0.007, smooth=0.25)
     fac = br.node.outputs['Fac']
     p = nb.math_v(nb.pos(), nb.math_v(br, 9.0, 'SCALE'), 'ADD')
     m = nb.noise(p, 1.9, 6, 0.62, distort=3.2)
@@ -413,7 +413,7 @@ def floor_int_col(nb, c1='#ebe9e4', c2='#dedbd4', mortar='#bab5ac', size=0.45, v
 
 def bath_wall_col(nb):
     uv = nb.uv()
-    br = nb.brick(uv, '#ecebe7', '#e1ded8', '#c7c2b9', w=0.25, h=0.33, offset=0.0, mortar_size=0.002, smooth=0.2)
+    br = nb.brick(uv, '#ecebe7', '#e1ded8', '#b3ada3', w=0.25, h=0.33, offset=0.0, mortar_size=0.006, smooth=0.2)
     fac = br.node.outputs['Fac']
     p = nb.math_v(nb.pos(), nb.math_v(br, 7.0, 'SCALE'), 'ADD')
     m = nb.noise(p, 2.6, 5, 0.6, distort=2.5)
@@ -465,11 +465,11 @@ def wood_col(nb, c0, c1, c2, scale=38.0):
 
 def white_wood_col(nb, ext=False):
     p = nb.pos()
-    c = nb.mix(nb.maprange(nb.noise(p, 5.0, 3, 0.5), 0.3, 0.7), '#e3dfd6', '#ece9e2')
+    c = nb.mix(nb.maprange(nb.noise(p, 5.0, 3, 0.5), 0.3, 0.7), '#e8e8e5', '#f0f0ed')
     if ext:
         h = nb.height()
         c = nb.mix(nb.math(nb.maprange(h, 0.0, 0.5, 0.35, 0.0), nb.maprange(nb.noise(p, 12.0, 3, 0.6), 0.4, 0.7),
-                           'MULTIPLY'), c, '#b9b0a0')
+                           'MULTIPLY'), c, '#b4b2ac')
     return c
 
 
@@ -574,9 +574,9 @@ def make_materials():
     M['bath_wall'] = mt('casa_azulejo_bano', atlas='int', rough=0.2, base=bath_wall_col)
     M['floor'] = mt('casa_suelo', atlas='int', rough=0.15, base=lambda nb: floor_int_col(nb, off=(0.02, 0.06, 0)))
     M['floor_bed'] = mt('casa_suelo_dorm', atlas='int', rough=0.2, base=lambda nb: floor_int_col(
-        nb, '#e6e1d9', '#dad4ca', '#b4ada1', 0.40, '#ccc5ba', off=(0.0, 0.0, 0)))
+        nb, '#e6e1d9', '#dad4ca', '#a39c90', 0.40, '#ccc5ba', off=(0.0, 0.0, 0)))
     M['floor_bath'] = mt('casa_suelo_bano', atlas='int', rough=0.15, base=lambda nb: floor_int_col(
-        nb, '#e8d9cf', '#ddccc1', '#bfb0a5', 0.33, '#c4aaa0', off=(0.1, 0.0, 0)))
+        nb, '#e8d9cf', '#ddccc1', '#ad9e93', 0.33, '#c4aaa0', off=(0.1, 0.0, 0)))
     M['skirt_int'] = mt('casa_rodapie', atlas='int', rough=0.2,
                         base=lambda nb: nb.mix(nb.maprange(nb.noise(nb.pos(), 6.0, 3, 0.5), 0.3, 0.7), '#e2dfd8', '#d6d2ca'))
     M['ceil'] = mt('casa_techo', atlas='int', rough=0.9, base=lambda nb: paint_col(nb, '#e9e6e0', '#eeebe6'))

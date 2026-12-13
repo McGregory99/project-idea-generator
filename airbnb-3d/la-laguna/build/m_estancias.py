@@ -836,7 +836,8 @@ def vanity(M_, x0, x1, zw):
     W, D, H = x1 - x0, 0.48, 0.80
     zc = zw + D / 2
     parts = [box(W - 0.06, 0.08, D - 0.06, M_['olive_dk'], cx, FL, zc - 0.03, name=P + 'lav_zocalo')]
-    parts.append(box(W, H - 0.08, D, M_['olive'], cx, FL + 0.08, zc, bevel=0.005, name=P + 'lav_mueble'))
+    parts.append(box(W, H - 0.08, D, M_['olive'], cx, FL + 0.08, zc, bevel=0.005, top=False,
+                     name=P + 'lav_mueble'))   # no top: it would cut across the basin
     zf = zw + D
     # drawer band + two louvred doors
     parts.append(box(W - 0.05, 0.11, 0.02, M_['olive'], cx, FL + H - 0.14, zf + 0.01, bevel=0.005, name=P + 'lav_cajon'))
@@ -1437,8 +1438,8 @@ def porche(M_):
            (0.125, 0.62), (0.115, 0.63), (0.095, 0.6), (0.09, 0.4), (0.0, 0.38)], M_['amphora'], 'anfora', n=24,
           x=-0.05, y=PF, z=4.88)
     mosaic_table(M_, 0.62, 4.80)
-    cyl(0.15, 0.15, 0.018, M_['sunplate'], 0.0, 1.62, 5.5 + 0.002, rx=PI / 2, n=28, caps=(True, False),
-        name=P + 'plato_sol')
+    cyl(0.15, 0.15, 0.018, M_['sunplate'], SUNPLATE_C[0], SUNPLATE_C[1], SUNPLATE_C[2], rx=PI / 2, n=28, caps=(True, False),
+        dens=2.0, name=P + 'plato_sol')   # dens 2: cap area must clear SMALL_EXT to stay in the atlas
     # champagne bucket on a wire stand by the door's west louvred leaf (photos 14/35); m_jardin's urn is at
     # (-2.4, 2.45) against the wall, so it stands just south of it
     bucket_stand(M_, -2.24, 2.92)
@@ -1516,15 +1517,16 @@ def wall_ornament(M_, cx, cy, zw):
 def painting(M_, x, y0, z, ry=0.0, w=0.42, h=0.72):
     """tulip still life on canvas (photos 09/16); (x, z) = point on the wall face, ry: facing (0 -> +z)."""
     ox, oz = rot2(0.0, 0.027, ry)
-    panel(w, h, 0.025, M_['canvas'], 'cuadro_tulipanes', mat_edge=M_['canvas_edge'], x=x + ox, y=y0, z=z + oz, ry=ry)
+    panel(w, h, 0.025, M_['canvas'], 'cuadro_tulipanes', mat_edge=M_['canvas_edge'], x=x + ox, y=y0, z=z + oz, ry=ry,
+          dens=1.5)
 
 
 def tulip_tex(nb):
     sv = nb.sep(nb.uv())
     u, v = sv[0], sv[1]
     n = nb.noise(nb.pos(), 7.0, 6, 0.6, distort=1.5)
-    bg = nb.ramp(n, [(0.2, '#3f4448'), (0.45, '#6b6f6e'), (0.65, '#9a958a'), (0.85, '#b8b2a2')])
-    c = nb.mix(nb.maprange(v, 0.0, 0.25, 0.35, 0), bg, '#2c2f33')
+    bg = nb.ramp(n, [(0.2, '#7d878c'), (0.45, '#9aa1a3'), (0.65, '#b7b5ac'), (0.85, '#cbc6b8')])
+    c = nb.mix(nb.maprange(v, 0.0, 0.25, 0.35, 0), bg, '#59606a')
     # vase
     vase = ellmask(nb, u, v, 0.21, 0.13, 0.045, 0.11, soft=0.08)
     vt = nb.mix(nb.maprange(u, 0.18, 0.24, 0, 1), '#c6d0cc', '#7c8c8a')
@@ -1537,11 +1539,13 @@ def tulip_tex(nb):
         c = nb.mix(ellmask(nb, u, v, x0, yy, 0.016, 0.07, ang=a, soft=0.2), c, '#5d7d45')
     # tulip heads
     lib.seed(5)
-    for k in range(9):
-        cx = 0.21 + lib.R(-0.12, 0.12)
-        cy = 0.50 + lib.R(-0.07, 0.10)
-        c = nb.mix(ellmask(nb, u, v, cx, cy, 0.024, 0.032, ang=lib.R(-0.4, 0.4), soft=0.25), c, '#ece9df')
-        c = nb.mix(ellmask(nb, u, v, cx + 0.006, cy - 0.006, 0.01, 0.018, soft=0.5), c, '#c9c5b4')
+    for _ in range(18):   # burn the draws the old random heads took: the RNG stream after this stays the same
+        lib.R(0, 1)
+    # 7 heads, 6x8.4 cm (photo 09 shows ~9 heads ~4-5 cm across; larger and fewer so they read in the atlas)
+    for (cx, cy, a) in ((0.115, 0.50, 0.35), (0.205, 0.565, 0.05), (0.295, 0.505, -0.35), (0.15, 0.625, 0.2),
+                        (0.26, 0.63, -0.2), (0.21, 0.465, 0.0), (0.33, 0.60, -0.45)):
+        c = nb.mix(ellmask(nb, u, v, cx, cy, 0.03, 0.042, ang=a, soft=0.2), c, '#f2efe6')
+        c = nb.mix(ellmask(nb, u, v, cx + 0.008, cy - 0.008, 0.012, 0.022, ang=a, soft=0.5), c, '#d2cebf')
     return c
 
 
@@ -1555,9 +1559,15 @@ def mosaic_tex(nb):
     return nb.mix(nb.maprange(d, 0.0, 0.025, 1, 0), c, '#d9a33a')
 
 
+SUNPLATE_C = (0.0, 1.62, 5.502)   # web centre of the plate (cap in the facade plane, Blender XZ)
+
+
 def sunplate_tex(nb):
-    sv = nb.sep(nb.uv())
-    rr = nb.math_v(nb.uv(), (0, 0, 0), 'LENGTH')
+    # world-space disc coords in metres (atlas UVs replace the object UVs at bake time)
+    d = nb.math_v(nb.pos(), (SUNPLATE_C[0], -SUNPLATE_C[2], SUNPLATE_C[1]), 'SUBTRACT')
+    sd = nb.sep(d)
+    sv = (sd[0], sd[2])
+    rr = nb.math(nb.math(nb.math(sv[0], sv[0]), nb.math(sv[1], sv[1]), 'ADD'), 0.5, 'POWER')
     ang = nb.math(sv[1], sv[0], 'ARCTAN2')
     half = nb.math(sv[0], 0.0, 'GREATER_THAN')
     c = nb.mix(half, '#2a4fa8', '#e8a42a')
@@ -1682,8 +1692,8 @@ def mats():
     # salmon-pink marble (photo 06): pink base, broad pale veins + fine grey-mauve veins
     M_['marble'] = M('marmol_rosa', lambda nb: nb.mix(
         nb.maprange(nb.math(nb.math(nb.noise(nb.pos(), 2.5, 8, 0.7, distort=4.0), 0.5, 'SUBTRACT'), 0, 'ABSOLUTE'), 0.0, 0.025, 0.8, 0),
-        nb.mix(nb.maprange(nb.math(nb.math(nb.noise(nb.pos(), 1.6, 6, 0.65, distort=3.0), 0.5, 'SUBTRACT'), 0, 'ABSOLUTE'), 0.0, 0.07, 0.85, 0),
-               nb.mix(nb.maprange(nb.noise(nb.pos(), 4, 4, 0.5), 0.3, 0.7, 0, 1), '#dcb4a2', '#cfa28e'), '#efe3da'),
+        nb.mix(nb.maprange(nb.math(nb.math(nb.noise(nb.pos(), 1.6, 6, 0.65, distort=3.0), 0.5, 'SUBTRACT'), 0, 'ABSOLUTE'), 0.0, 0.07, 0.45, 0),
+               nb.mix(nb.maprange(nb.noise(nb.pos(), 4, 4, 0.5), 0.3, 0.7, 0, 1), '#d1a08a', '#c48f78'), '#efe3da'),
         '#9c8a86'), I, 0.15)
     M_['ceramic'] = M('ceramica_vison', lambda nb: _mottle(nb, '#c59871', 0.03, 6), I, 0.15)
     M_['seat'] = M('tapa_wc', '#e6e2d9', I, 0.2)
@@ -1721,7 +1731,7 @@ def mats():
     M_['wicker'] = M('mimbre', wicker_tex(), E, 0.8)
     M_['rattan'] = M('ratan', lambda nb: nb.mix(nb.maprange(nb.math(nb.math(nb.sep(nb.uv())[0], 2 * PI / 0.32), 0, 'SINE'), 0.93, 1.0, 0, 1),
                                                  _mottle(nb, '#d0b086', 0.08, 15), '#a08060'), E, 0.6)   # pale straw rattan (photo 34)
-    M_['console'] = M('consola', wood('#6a3620', '#4e2616', '#30160c', sy=45), E, 0.5)
+    M_['console'] = M('consola', wood('#9a5a34', '#7e4626', '#552c16', sy=45), E, 0.5)
     M_['doormat'] = M('felpudo', border_mat_tex('#8f877a', '#2b2a28'), E, 0.95)
     M_['carved'] = M('tallado', wood('#c89a62', '#a87a46', '#6e4a28', sy=30), E, 0.6)
     M_['lattice'] = M('celosia', lattice_tex, E, 0.6)

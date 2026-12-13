@@ -1001,7 +1001,29 @@ def build_materials():
         stm, ribm = lantern_lines(nb)
         c = nb.mix(stm, '#ffe6e0', '#f2c9cc')
         return nb.mix(ribm, c, '#e9c6c6')
-    M['lantern'] = MAT('farolillo', lantern, 0.9, emit=lantern_emit, emit_strength=3.0, emit_moods=('tarde', 'noche'))
+    # The paper also glows by day (photo 08: lanterns lit in daylight), at ~1/3 strength. 'mood_emit' is a
+    # plain on/off switch per material, so the day dimming reads the switch of a day-only probe material
+    # through a driver (AVERAGE of one variable: no python expression, safe without auto-run). If the
+    # driver ever fails to evaluate, the factor stays at 1 (full glow by day).
+    probe = MAT('farolillo_dia', '#000000', 1.0, emit='#000000', emit_strength=0.0, emit_moods=('dia',))
+    probe.use_fake_user = True        # used by no object: keep it through bake.py's .blend save/reload
+
+    def lantern_day_dim(nb, bsdf):
+        strength = bsdf.inputs['Emission Strength'].links[0].from_socket     # mood_emit * 3.0
+        dd = nb.node('ShaderNodeValue')
+        dd.name = dd.label = 'day_dim'
+        dd.outputs[0].default_value = 0.0
+        fc = dd.outputs[0].driver_add('default_value')
+        fc.driver.type = 'AVERAGE'
+        var = fc.driver.variables.new()
+        var.type = 'SINGLE_PROP'
+        var.targets[0].id_type = 'MATERIAL'
+        var.targets[0].id = probe
+        var.targets[0].data_path = 'node_tree.nodes["mood_emit"].outputs[0].default_value'
+        k = nb.math(nb.math(dd.outputs[0], -2.0 / 3.0), 1.0, 'ADD')          # 1 (tarde/noche) .. 1/3 (dia)
+        nb.set(bsdf.inputs['Emission Strength'], nb.math(strength, k))
+    M['lantern'] = MAT('farolillo', lantern, 0.9, emit=lantern_emit, emit_strength=3.0,
+                       emit_moods=('dia', 'tarde', 'noche'), build=lantern_day_dim)
     M['cord'] = MAT('cable_blanco', '#e6e4de', 0.5)
     M['bin'] = MAT('cubo', lambda nb: nb.checker(nb.uv(scale=1.0, rot=PI / 4), '#1e1e1e', '#e6e3dc', scale=45.0), 0.4)
     M['seeds'] = m_image('lamina_semillas', 'semillas', 0.9)
@@ -1833,6 +1855,8 @@ def hall(M):
         L.build(lx, 2.56, lz, 0.0, grp='ceil', dens=0.9)
         lamp(lx, 2.56, lz, '#ffe6e0', 18.0, radius=0.08, moods=('noche',), name='sal_lamp_farol',
              glow=(0.55, '#ffdcdc'))
+        # by day the lanterns are lit too (photo 08): the hall has no window of its own
+        lamp(lx, 2.50, lz, '#fff1ea', 12.0, radius=0.08, moods=('dia',), name='sal_lamp_farol_d')
     # gilt cane armchair with olive velvet (photo 36) beside the living-room door
     armchair(M, -1.98, -3.62 - 0.33, PI)
     # framed prints
