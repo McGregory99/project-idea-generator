@@ -9,8 +9,8 @@ Layout (web coords, floor FL = 0.15, ceiling 2.95) - wall faces this module furn
   hall:        z -4.89..-3.62, x -3.48..0.24, open alcove x -3.48..-2.31 up to z=-6.28
 Openings respected: west-wall window z -3.2..-2.4 (sill y 1.25), south-wall window x -3.3..-2.55 (the
 fridge stands in front of it, as in the real flat), east-wall window z -0.6..0.6 (dining table under it).
-Kept clear: the SE corner (web tour stop 'salon', eye ~(-0.05, 1.7, 1.55)) - so the glazed vitrine of
-photo 31 stands on the west wall between the kitchen run and the window instead.
+The glazed mahogany vitrine of photos 28/31 stands in the SE corner on the south wall, just east of the
+entrance door (x -0.68..-0.08, back on z=1.88), under the TV on the east wall.
 Ceiling-hung pieces (fan, paper lanterns) are grp='ceil' so they disappear with the ceilings in the cutaway.
 
 Everything is built here; nothing is imported from other m_* modules. Extra textures (figurative prints,
@@ -865,6 +865,39 @@ def m_image(name, key, rough=0.8, tint=None):
     return MAT(name, base, rough)
 
 
+# hall mirror (photo 08): gilt frame W x H, bottom at MIR_Y, on the hall's north wall face z = -4.89
+MIR_CX, MIR_W, MIR_H, MIR_Y = -1.975, 0.54, 1.50, FL + 0.38
+MIR_X0, MIR_X1 = MIR_CX - MIR_W / 2 + 0.065, MIR_CX + MIR_W / 2 - 0.065     # visible glass inside the frame
+MIR_FLOOR = FL + 0.62           # top of the reflected floor band (bottom ~0.18 m of the glass, as in photo 08)
+
+
+def mirror_fake(nb):
+    """A baked mirror cannot reflect: paint the reflection photo 08 shows (world-position driven, the
+    mirror is a single static object). Left to right: reflected louvred door + dark sapele door frame
+    (~30% from the left), the pale lilac wall, a narrow jamb strip at the right; at the bottom a pale
+    floor-tile band with grout lines under a white skirting line."""
+    s = nb.sep(nb.pos())
+    X, Z = s[0], s[2]                                   # Blender X = web x, Z = web y (height)
+    hx = nb.maprange(X, MIR_X0, MIR_X1)
+    wall = nb.ramp(nb.maprange(Z, MIR_FLOOR + 0.05, MIR_Y + MIR_H - 0.1), [(0.0, '#b4abba'), (1.0, '#cdc5d3')])
+    skirt = nb.maprange(Z, MIR_FLOOR + 0.038, MIR_FLOOR + 0.042)       # 0 in the skirting band, 1 above
+    c = nb.mix(skirt, '#d6d1c9', wall)
+    # door strips: louvred leaf (slatted) then the solid sapele frame, and the far jamb on the right
+    wood_m = nb.ramp(hx, [(0.0, '#000000'), (0.05, '#ffffff'), (0.36, '#000000'), (0.87, '#ffffff'), (0.93, '#000000')],
+                     interp='CONSTANT')
+    slats = nb.wave(nb.pos(), 10.5, 0.0, 0.0, 'BANDS', 'Z', 'SIN')
+    louvre = nb.mix(nb.maprange(slats, 0.3, 0.8), '#2e170b', '#5e3a22')
+    louvre_m = nb.ramp(hx, [(0.0, '#000000'), (0.05, '#ffffff'), (0.20, '#000000')], interp='CONSTANT')
+    wood = nb.mix(louvre_m, '#4a2414', louvre)
+    c = nb.mix(wood_m, c, wood)
+    # floor band below the reflected skirting
+    tiles = nb.brick(nb.comb(X, nb.math(Z, 3.0, 'MULTIPLY'), 0.0),      # tiles foreshortened in the reflection
+                     '#cfc9c0', '#d6d0c7', '#a29c93', w=0.30, h=0.30, offset=0.0, mortar_size=0.007, smooth=0.2)
+    c = nb.mix(nb.maprange(Z, MIR_FLOOR - 0.002, MIR_FLOOR), tiles, c)
+    # faint unevenness so the glass is not a flat print
+    return nb.mix(nb.maprange(nb.noise(nb.pos(), 2.5, 2.0), 0.3, 0.7, 0.0, 0.08), c, '#7a7480')
+
+
 def build_materials():
     M = {}
     M['white'] = m_var('blanco_mueble', '#e3e1db', 0.025, 4.0)
@@ -941,25 +974,34 @@ def build_materials():
     M['tv'] = m_var('tv_marco', '#151517', 0.08, 10.0, rough=0.3)
     M['screen'] = MAT('tv_pantalla', lambda nb: nb.mix(nb.maprange(nb.sep(nb.uv())[0], 0.0, 1.0), '#0a0b0e', '#191b21'), 0.1)
     M['glass'] = material('sal_vidrio', '#b8c6cc', rough=0.05, atlas='glass')
-    # a baked mirror cannot reflect: paint it as the dim lilac hall it would show (darker low, lighter high)
-    M['mirror'] = MAT('espejo', lambda nb: nb.mix(nb.noise(nb.pos(), 2.0, 2.0), nb.ramp(nb.maprange(nb.height(), 0.5, 2.1), [
-        (0.0, '#5f5a62'), (0.25, '#7c7480'), (0.7, '#a39aa6'), (1.0, '#b3abb5')]), '#8e8a90'), 0.05)
+    M['mirror'] = MAT('espejo', mirror_fake, 0.05)
     M['books'] = MAT('libros', lambda nb: nb.mix(nb.math(nb.noise(nb.pos(), 40.0, 3.0), 0.3, 'MULTIPLY'),
                                                 nb.attr('Col'), '#141010', blend='MULTIPLY'), 0.7)
     M['paper_w'] = m_var('papel_blanco', '#ecebe6', 0.03, 20.0)
     M['fan'] = m_var('ventilador', '#1d1e20', 0.08, 12.0, rough=0.4)
-    M['diffuser'] = MAT('difusor', '#efede6', 0.4, emit='#ffe8c8', emit_strength=6.0, emit_moods=('tarde', 'noche'))
+    M['diffuser'] = MAT('difusor', '#efede6', 0.4, emit='#ffe8c8', emit_strength=6.0, emit_moods=('dia', 'tarde', 'noche'))
 
-    def lantern(nb):
+    def lantern_lines(nb):
         uv = nb.uv()
         s = nb.sep(uv)
         st = nb.wave(nb.comb(nb.math(s[0], 1.0 / 1.382, 'MULTIPLY'), 0.0, 0.0), 8.0 / 6.283, 0.0, 0.0, 'BANDS', 'X', 'SIN')
         stm = nb.maprange(st, 0.82, 0.95)
         rib = nb.wave(nb.comb(0.0, s[1], 0.0), 0.314 / 0.028 / 20 * 20, 0.0, 0.0, 'BANDS', 'Y', 'SIN')
         ribm = nb.maprange(rib, 0.9, 1.0, 0.0, 0.35)
+        return stm, ribm
+
+    def lantern(nb):
+        stm, ribm = lantern_lines(nb)
         c = nb.mix(stm, '#f4c3ce', '#d77b93')
         return nb.mix(ribm, c, '#c98896')
-    M['lantern'] = MAT('farolillo', lantern, 0.9, emit=lantern, emit_strength=3.5, emit_moods=('tarde', 'noche'))
+
+    def lantern_emit(nb):
+        # lit paper glows pale (not the pink albedo), so the hall does not turn pink at night; the
+        # stripes and wire ribs stay faintly visible
+        stm, ribm = lantern_lines(nb)
+        c = nb.mix(stm, '#ffe6e0', '#f2c9cc')
+        return nb.mix(ribm, c, '#e9c6c6')
+    M['lantern'] = MAT('farolillo', lantern, 0.9, emit=lantern_emit, emit_strength=3.0, emit_moods=('tarde', 'noche'))
     M['cord'] = MAT('cable_blanco', '#e6e4de', 0.5)
     M['bin'] = MAT('cubo', lambda nb: nb.checker(nb.uv(scale=1.0, rot=PI / 4), '#1e1e1e', '#e6e3dc', scale=45.0), 0.4)
     M['seeds'] = m_image('lamina_semillas', 'semillas', 0.9)
@@ -990,6 +1032,18 @@ KX = -3.48          # wall face
 KF = -2.88          # cabinet front plane
 
 
+def _fix_inside_out(ob):
+    """Reverse every face of a closed mesh whose signed volume is negative (normals pointing in)."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    if bm.calc_volume(signed=True) < 0.0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+        bm.normal_update()
+        bm.to_mesh(ob.data)
+        ob.data.update()
+    bm.free()
+
+
 def kitchen(M):
     yb = FL
     top = FL + 0.90
@@ -1005,7 +1059,8 @@ def kitchen(M):
                z0 + 0.02, z0 + 0.035, M['dark'], skip='x')
     # ---- base cabinets A (z 0.655..1.245) and B (z -0.505..0.085), on legs
     for (za, zc, drawer) in ((0.655, 1.245, True), (-0.505, 0.085, False)):
-        mb.box(KX + 0.01, KF, yb + 0.10, yb + 0.855, za + 0.003, zc - 0.003, M['white'], skip='xX')
+        # B is the sink cabinet: no top face, it would cap the brass bowl (bottom at FL+0.738) at FL+0.855
+        mb.box(KX + 0.01, KF, yb + 0.10, yb + 0.855, za + 0.003, zc - 0.003, M['white'], skip='xX' if drawer else 'xXY')
         if drawer:
             mb.rbox(KF + 0.01, yb + 0.705, (za + zc) / 2, 0.02, 0.145, zc - za - 0.008, 0.003, M['white'], step=0.5, seg=1, skip='x')
             mb.rbox(KF + 0.01, yb + 0.103, (za + zc) / 2, 0.02, 0.597, zc - za - 0.008, 0.003, M['white'], step=0.5, seg=1, skip='x')
@@ -1086,10 +1141,12 @@ def kitchen(M):
     ct = lib.prism(lib.rect(ct_x0, ct_z0, ct_x1, ct_z1), 0.04, M['butcher'], 0, FL + 0.86, 0, vertical=False,
                    holes=[hole], name='sal_encimera', mats={'face': M['butcher'], 'edge': M['butcher_e']}, dens=1.3)
     lib.bevel_obj(ct, 0.003, 1)
+    _fix_inside_out(ct)     # the holed prism comes out inside-out (top normals down): flip it if so
     # ---- sink, tap, hob, small appliances
     k = MB('sal_cocina_det')
+    # downward profile: the lathe's default normals already face into the bowl (inward + up)
     k.lathe(sink_x, top, sink_z, [(0.19, 0.0005), (0.19, -0.05), (0.18, -0.12), (0.15, -0.155), (0.04, -0.162), (0.0, -0.162)],
-            M['brass'], n=32, inward=True)
+            M['brass'], n=32, inward=False)
     k.lathe(sink_x, top, sink_z, [(0.214, 0.0), (0.212, 0.003), (0.19, 0.004)], M['brass'], n=32)
     k.cyl(sink_x, top - 0.161, sink_z, 0.035, 0.002, M['chrome'], n=16)
     # tap (gooseneck)
@@ -1596,9 +1653,8 @@ def tv_vitrine(M):
     tv.panel(-tw / 2 + 0.012, tw / 2 - 0.012, -th / 2 + 0.014, th / 2 - 0.012, 0.0625, M['screen'])
     tv.box(-0.10, 0.10, -0.12, 0.12, 0.0, 0.03, M['dark'], skip='z')
     tv.build(0.20, FL + 1.62, 1.20, -PI / 2, dens=0.9)
-    # display cabinet (vitrine): photo 31 has it in the SE corner, but that corner is the 'salon' tour
-    # stop (eye at x -0.05 z 1.55) and on the east wall it would hide the glowing NE floor lamp from
-    # there, so it stands against the west (terracotta) wall between the kitchen and the window
+    # display cabinet (vitrine), photos 28 31: on the south wall just east of the white entrance door,
+    # under the TV, front facing north (back against the wall face z = 1.88), clear of the door architrave
     v = MB('sal_vitrina')
     W, D = 0.60, 0.38
     hw, hd = W / 2, D / 2
@@ -1647,11 +1703,11 @@ def tv_vitrine(M):
     v.lathe(0.0, 0.44, -0.03, [(0.0, 0.0), (0.10, 0.0), (0.12, 0.012), (0.12, 0.05), (0.0, 0.05)], M['ceramic'], n=20)
     v.lathe(0.0, 1.335, 0.0, [(0.0, 0.0), (0.05, 0.0), (0.09, 0.03), (0.12, 0.07), (0.115, 0.075), (0.085, 0.035), (0.0, 0.02)],
             M['skin_dark'], n=24)
-    v.build(VX, FL, VZ, PI / 2, dens=1.0)
+    v.build(VX, FL, VZ, VRY, dens=1.0)
     g = MB('sal_vitrina_vidrio')
     for (x0, x1) in ((-hw + 0.055, -0.038), (0.038, hw - 0.055)):
         g.panel(x0, x1, 0.495, 1.19, hd + 0.005, M['glass'])
-    g.build(VX, FL, VZ, PI / 2, kind='glass')
+    g.build(VX, FL, VZ, VRY, kind='glass')
     # wooden pelmet over the entrance door (inside, photo 28)
     p = MB('sal_cenefa')
     pw = 1.62
@@ -1670,7 +1726,7 @@ def tv_vitrine(M):
 # CEILING FAN with round light (photos 15 18 22)
 # =================================================================================================
 FANX, FANZ = -1.64, -0.80
-VX, VZ = -3.48 + 0.02 + 0.19, -2.00     # vitrine centre (west wall, faces east)
+VX, VZ, VRY = -0.38, 1.88 - 0.005 - 0.19, PI   # vitrine centre (south wall E of the entrance door, faces north)
 
 
 def ceiling_fan(M):
@@ -1684,7 +1740,8 @@ def ceiling_fan(M):
     f.build(FANX, 0, FANZ, 0.0, grp='ceil', dens=0.9)          # hidden with the ceilings in the cutaway
     lamp(FANX, TOP - 0.47, FANZ, '#ffd2a0', 70.0, moods=('noche',), kind='AREA', size=0.42, name='sal_lamp_techo',
          glow=(0.7, '#ffe6c4'))
-    lamp(FANX, TOP - 0.47, FANZ, '#ffd2a0', 18.0, moods=('tarde',), kind='AREA', size=0.42, name='sal_lamp_techo_t')
+    # white LED ceiling light, lit in the day photos (15 18 22) too
+    lamp(FANX, TOP - 0.47, FANZ, '#ffe8cc', 18.0, moods=('dia', 'tarde'), kind='AREA', size=0.42, name='sal_lamp_techo_t')
     # warm spot under the hood (photo 28)
     lamp(KX + 0.25, FL + 1.55, 0.37, '#ffb060', 5.0, radius=0.02, moods=('noche',), name='sal_lamp_campana')
     hl = MB('sal_campana_luz')
@@ -1699,13 +1756,13 @@ def ceiling_fan(M):
 def hall(M):
     # gilt mirror on the hall's north wall segment x -2.31..-1.60 (z face -4.89)
     m = MB('sal_espejo')
-    W, H = 0.54, 1.50
+    W, H = MIR_W, MIR_H
     prof = [(0, 0), (0, 0.025), (0.008, 0.035), (0.016, 0.04), (0.022, 0.036), (0.026, 0.042), (0.034, 0.046), (0.042, 0.042),
             (0.048, 0.034), (0.055, 0.03), (0.062, 0.02), (0.065, 0.008)]
     mats = [M['gilt']] * 4 + [M['gold_rope']] * 4 + [M['gilt']] * 4
     m.frame(W, H, prof, M['gilt'], cy=H / 2, mats=mats)
     m.box(-W / 2 + 0.06, W / 2 - 0.06, 0.06, H - 0.06, 0.003, 0.008, M['mirror'], skip='z')
-    m.build(-1.975, FL + 0.38, -4.89, 0.0, dens=1.2)
+    m.build(MIR_CX, MIR_Y, -4.89, 0.0, dens=1.2)      # M['mirror'] is painted in world coords: keep in sync
     # bookcase filling the alcove (north wall z=-6.28)
     b = MB('sal_libreria')
     W, D, Hh = 1.13, 0.34, 2.05
@@ -1773,8 +1830,8 @@ def hall(M):
         L.tube([(0, 0.17, 0), (0, TOP - 2.56 - 0.0, 0)], 0.003, M['cord'], sides=6)
         L.cyl(0, TOP - 2.56 - 0.02, 0, 0.04, 0.03, M['ceil_rose'], n=16, top=False, bot=True)
         L.build(lx, 2.56, lz, 0.0, grp='ceil', dens=0.9)
-        lamp(lx, 2.56, lz, '#ffc1b0', 22.0, radius=0.08, moods=('noche',), name='sal_lamp_farol',
-             glow=(0.55, '#ffc6cc'))
+        lamp(lx, 2.56, lz, '#ffe6e0', 18.0, radius=0.08, moods=('noche',), name='sal_lamp_farol',
+             glow=(0.55, '#ffdcdc'))
     # gilt cane armchair with olive velvet (photo 36) beside the living-room door
     armchair(M, -1.98, -3.62 - 0.33, PI)
     # framed prints

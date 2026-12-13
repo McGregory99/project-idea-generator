@@ -391,7 +391,7 @@ def mandala_tex(nb):
     return nb.mix(nb.math(m, 0.85), base, '#7d7f86')
 
 
-def wicker_tex(c1='#c99b5e', c2='#a77840', gap='#5a3e22', p=0.022):
+def wicker_tex(c1='#d4b88e', c2='#bf9f74', gap='#8a6e50', p=0.022):
     """basket weave: alternating cells of strands along u / along v."""
     def f(nb):
         uv = nb.uv()
@@ -1338,17 +1338,26 @@ def console(M_, cx, cz):
     return ob
 
 
+# porch layout (photos 14/16/23/34/35): from the west screen eastwards the wicker corner (two armchairs, iron/glass
+# table, waiter figure under window W1), then the dining table, then the entrance door. The model's facade is
+# shorter than the real one west of the door, so the dining table now stands in front of the door, pushed south
+# with its chairs half tucked in to keep a passage in front of the door (louvred leaves reach z 2.72).
+TBL = (-1.0, 4.15)        # dining table centre (m_casa hangs 'casa_farol_mesa' over it)
+MIM = (-2.42, 3.50)       # wicker corner iron/glass table centre (m_casa hangs 'casa_farol_mimbre' over it)
+
+
 def porche(M_):
-    # ---- dining table + 6 folding chairs under the south-west arch (photos 16/19/35) ----
-    tx, tz = -1.95, 3.75
+    # ---- dining table + 6 folding chairs inside the south-west screen (photos 16/19/35) ----
+    tx, tz = TBL
     porch_table(M_, tx, tz)
     tpl = folding_chair(M_['teak'])
-    seats = [(-0.45, -0.70, 0.0, 'g'), (0.45, -0.70, 0.0, 'o'), (-0.45, 0.70, PI, 'o'), (0.45, 0.70, PI, 'g'),
-             (-1.12, 0.0, PI / 2, 'g'), (1.12, 0.0, -PI / 2, 'o')]
+    # half tucked in: north backs at z ~3.27 (door step ends at 2.44), south backs at ~5.03 (screen at 5.09)
+    seats = [(-0.40, -0.56, 0.0, 'g'), (0.40, -0.56, 0.0, 'o'), (-0.40, 0.56, PI, 'o'), (0.40, 0.56, PI, 'g'),
+             (-1.0, 0.0, PI / 2, 'g'), (1.04, 0.0, -PI / 2, 'o')]
     lib.seed(31)
     for i, (dx, dz, ry, c) in enumerate(seats):
-        ry += lib.R(-0.08, 0.08)
-        x, z = tx + dx + lib.R(-0.02, 0.02), tz + dz + lib.R(-0.02, 0.02)
+        ry += lib.R(-0.06, 0.06)
+        x, z = tx + dx + lib.R(-0.02, 0.02), tz + dz + lib.R(-0.015, 0.015)
         ch = tpl if i == 0 else lib.instance(tpl, 0, 0, 0)
         ch.name = P + 'silla_plegable_%d' % i
         ch.location = V(x, PF, z)
@@ -1365,9 +1374,12 @@ def porche(M_):
         lantern(M_, tx + dx, ty, tz + (0.05 if dx < 0 else -0.05), 'farol_%s' % ('o' if dx < 0 else 'e'))
     lathe([(0.0, 0.0), (0.03, 0.0), (0.04, 0.06), (0.044, 0.065), (0.038, 0.065), (0.0, 0.01)], M_['terracotta'],
           'maceta_mesa', n=14, x=tx + 0.30, y=ty, z=tz + 0.18)
-    # ---- wicker corner (photo 34) ----
+    # ---- wicker corner at the west end, inside the west + south-west screens (photos 14/16/23/34/35) ----
+    mx, mz = MIM
     tplw = wicker_chair(M_)
-    for i, (x, z, ry, cs, cb) in enumerate(((1.32, 0.82, 1.2, 'turq', 'lime'), (3.02, 0.80, -1.2, 'turq', 'lime'))):
+    # south armchair faces east, the north one (in the corner under W1) faces south-east, glass table in front
+    for i, (x, z, ry, cs, cb) in enumerate(((-2.95, 2.90, PI / 2 - 0.70, 'turq', 'lime'),
+                                             (-3.05, 4.32, PI / 2 + 0.20, 'turq', 'lime'))):
         ch = tplw if i == 0 else lib.instance(tplw, 0, 0, 0)
         ch.name = P + 'sillon_mimbre_%d' % i
         ch.location = V(x, PF, z)
@@ -1378,8 +1390,8 @@ def porche(M_):
         lx, lz = rot2(0.0, -0.20, ry)
         pillow(0.56, 0.46, 0.15, M_['cush_' + cb], 'mim_cojin_resp%d' % i, n=9, x=x + lx, y=PF + 0.52, z=z + lz,
                ry=ry, rx=1.25, lump=0.03)
-    iron_table(M_, 2.17, 0.50)
-    butler(M_, 2.05, -1.22, 0.15)
+    iron_table(M_, mx, mz)
+    butler(M_, -3.25, 2.33, 0.75)      # against the facade under W1, facing the armchairs (photo 34)
     # ---- entrance: console, doormat, octagonal carved table, painting ----
     console(M_, -0.15, 2.29)
     box(0.62, 0.012, 0.40, M_['doormat'], -1.40, PF + 0.001, 2.67, bevel=0.004, name=P + 'felpudo')   # past the step
@@ -1395,8 +1407,9 @@ def porche(M_):
     mosaic_table(M_, 0.62, 4.80)
     cyl(0.15, 0.15, 0.018, M_['sunplate'], 0.0, 1.62, 5.5 + 0.002, rx=PI / 2, n=28, caps=(True, False),
         name=P + 'plato_sol')
-    # champagne bucket on a wire stand (photo 35)
-    bucket_stand(M_, -2.86, 2.42)   # m_jardin has an urn at (-2.4, 2.45)
+    # champagne bucket on a wire stand by the door's west louvred leaf (photos 14/35); m_jardin's urn is at
+    # (-2.4, 2.45) against the wall, so it stands just south of it
+    bucket_stand(M_, -2.24, 2.92)
 
 
 def octagonal_table(M_, cx, cz):
@@ -1662,7 +1675,7 @@ def mats():
     M_['cush_o'] = M('cojin_naranja', fabric('#ec8a35', 0.08), E, 0.85)
     M_['cush_turq'] = M('cojin_turquesa', fabric('#2cc3ea', 0.07), E, 0.85)
     M_['cush_lime'] = M('cojin_lima_ext', fabric('#93d03a', 0.08), E, 0.85)
-    M_['bowl'] = M('bol', bowl_tex(-1.95, 3.75), E, 0.15)
+    M_['bowl'] = M('bol', bowl_tex(*TBL), E, 0.15)
     M_['iron'] = M('hierro', lambda nb: _mottle(nb, '#242220', 0.15, 30), E, 0.5)
     M_['tile_blue'] = M('azulejo_azul', lambda nb: _mottle(nb, '#2c5a98', 0.12, 40), E, 0.25)
     M_['tile_white'] = M('azulejo_blanco', '#e2ded6', E, 0.3)
@@ -1671,7 +1684,7 @@ def mats():
     M_['terracotta'] = M('terracota', lambda nb: _mottle(nb, '#b0603a', 0.1, 15), E, 0.8)
     M_['wicker'] = M('mimbre', wicker_tex(), E, 0.8)
     M_['rattan'] = M('ratan', lambda nb: nb.mix(nb.maprange(nb.math(nb.math(nb.sep(nb.uv())[0], 2 * PI / 0.32), 0, 'SINE'), 0.93, 1.0, 0, 1),
-                                                 _mottle(nb, '#c99c5e', 0.08, 15), '#8a6234'), E, 0.6)
+                                                 _mottle(nb, '#d0b086', 0.08, 15), '#a08060'), E, 0.6)   # pale straw rattan (photo 34)
     M_['console'] = M('consola', wood('#6a3620', '#4e2616', '#30160c', sy=45), E, 0.5)
     M_['doormat'] = M('felpudo', border_mat_tex('#8f877a', '#2b2a28'), E, 0.95)
     M_['carved'] = M('tallado', wood('#c89a62', '#a87a46', '#6e4a28', sy=30), E, 0.6)
@@ -1707,7 +1720,7 @@ def build():
     porche(M_)
     lib.NOTES['estancias'] = {
         'cama': [2.01, FL + 0.58, -5.2],
-        'mesa_porche': [-1.95, PF + 0.74, 3.75],
-        'mimbre': [2.17, PF + 0.45, 0.5],
+        'mesa_porche': [TBL[0], PF + 0.74, TBL[1]],
+        'mimbre': [MIM[0], PF + 0.45, MIM[1]],
         'lavabo': [-1.11, FL + 0.83, -6.02],
     }
