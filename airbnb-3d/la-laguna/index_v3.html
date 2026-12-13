@@ -238,7 +238,7 @@ uniform vec3 w;uniform float time,windA;varying vec3 vA;varying vec3 vI;varying 
 void main(){vA=pow(alb,vec3(2.2));vI=8.*(w.x*i0*i0+w.y*i1*i1+w.z*i2*i2);vTex=tex;vUv=uv;
  vec4 p=modelMatrix*vec4(position,1.);float s=wind*wind*windA;
  p.x+=s*(.05*sin(time*1.6+p.x*.8+p.z*.5)+.025*sin(time*3.7+p.y*2.1));p.z+=s*(.04*cos(time*1.3+p.z*.9)+.02*sin(time*4.1+p.x*1.7));p.y+=s*.015*sin(time*2.3+p.x);
- vW=p.xyz;vIn=step(-3.75,p.x)*step(p.x,3.75)*step(-6.55,p.z)*step(p.z,2.05)*step(p.y,3.);
+ vW=p.xyz;vIn=step(-3.75,p.x)*step(p.x,3.75)*step(-6.55,p.z)*step(p.z,2.05)*step(p.y,3.)*(1.-step(.36,p.x)*step(-1.56,p.z));
  vec4 mv=viewMatrix*p;vD=-mv.z;gl_Position=projectionMatrix*mv;}`;
 const vegFS=`uniform sampler2D map;uniform float useMap,op;uniform vec3 tint;uniform vec2 ex;uniform float sat;varying vec3 vA;varying vec3 vI;varying vec3 vW;varying float vD;varying vec2 vUv;varying float vTex;varying float vIn;${GL_ACES}${GL_FOG}
 void main(){vec3 a=vA;if(useMap>.5&&vTex>.5){vec4 t=texture2D(map,vUv);if(t.a<.45)discard;a=pow(t.rgb,vec3(2.2));}
@@ -346,7 +346,7 @@ document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',(
 
 /* ============ exposure: baked per-atlas values for the model view, metered like a camera at eye level ============ */
 let eyeW=0,evEye=0,evEyeT=0,meterN=0;const MW=40,MH=24,mrt=new THREE.WebGLRenderTarget(MW,MH),mpx=new Uint8Array(MW*MH*4);
-const inHouse=p=>p.x>-3.75&&p.x<3.75&&p.z>-6.55&&p.z<2.05&&p.y<3;
+const inHouse=p=>p.x>-3.75&&p.x<3.75&&p.z>-6.55&&p.z<2.05&&p.y<3&&!(p.x>.36&&p.z>-1.56);   // minus the open east porch
 function evRange(){return[Math.min(EVB.ext,EVB.int)-1.5,Math.max(EVB.ext,EVB.int)+2.5]}
 function eyeExposureGuess(){evEye=evEyeT=inHouse(cam.position)?EVB.int:EVB.ext+1}
 function meter(){ren.setRenderTarget(mrt);ren.render(scene,cam);ren.setRenderTarget(null);ren.readRenderTargetPixels(mrt,0,0,MW,MH,mpx);

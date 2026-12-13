@@ -418,11 +418,41 @@ def np2img(arr, name):
 
 
 # Interior lamps are on by day too, as in the listing photos (and window light alone is noisy to bake).
-DAY_LIGHTS = os.environ.get('DAY_LIGHTS', '1') == '1'
+DAY_LIGHTS = os.environ.get('DAY_LIGHTS', '0') == '1'   # 1: night lamps also on by day (off: daylight only, as in the photos)
 
 
 def in_house_web(x, y, z):
-    return -3.75 < x < 3.75 and -6.55 < z < 2.05 and y < 3.2
+    # the house rectangle minus the open east porch (wicker corner)
+    return -3.75 < x < 3.75 and -6.55 < z < 2.05 and y < 3.2 and not (x > 0.36 and z > -1.56)
+
+
+def add_portals():
+    """Cycles light portals in every window / door opening of the house: the sky seen through them is
+    sampled directly, so the daylight interiors converge with far less noise (they add no light)."""
+    try:
+        import m_casa
+    except Exception as e:
+        log('portals: no m_casa', e)
+        return
+    from mathutils import Vector
+    wt = getattr(m_casa, 'WT', 0.22)
+    n = 0
+    for w in getattr(m_casa, 'EXT', []):
+        for (ua, ub, sill, head, kind, name) in w.get('ops', []):
+            u, y = (ua + ub) / 2, (sill + head) / 2
+            c = w['c'] + w['out'] * (wt / 2 + 0.02)
+            x, z = (u, c) if w['axis'] == 'x' else (c, u)
+            out = (0, 0, w['out']) if w['axis'] == 'x' else (w['out'], 0, 0)
+            ld = bpy.data.lights.new('portal_' + name, 'AREA')
+            ld.shape = 'RECTANGLE'
+            ld.size, ld.size_y = (ub - ua) * 1.05, (head - sill) * 1.05
+            ld.cycles.is_portal = True
+            ob = bpy.data.objects.new('portal_' + name, ld)
+            ob.location = (x, -z, y)
+            ob.rotation_euler = Vector((out[0], -out[2], out[1])).to_track_quat('Z', 'Y').to_euler()
+            lib.link(ob, 'Luces')
+            n += 1
+    log('portals:', n)
 
 
 def lamp_moods(moods, inside):
@@ -1065,6 +1095,8 @@ def main():
     if 'build' in steps:
         build_scene(args.modules.split(','))
         prepare()
+        if os.environ.get('PORTALS', '0') == '1':   # measured: no noise gain with the light tree, -3% light
+            add_portals()
         bpy.context.scene['ll_glows'] = json.dumps(lib.GLOWS)      # so later steps can run from the .blend
         bpy.context.scene['ll_notes'] = json.dumps(lib.NOTES)
         bpy.ops.wm.save_as_mainfile(filepath=blend)
