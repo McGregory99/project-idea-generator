@@ -35,7 +35,7 @@ Q = {
                     pano=(1024, 512), spp_p=32),
     'mid': dict(res_a=2048, res_l=1024, spp_a=4, spp_l={'ext': 64, 'int': 96}, spp_v=32, margin=8,
                 pano=(2048, 1024), spp_p=64),
-    'final': dict(res_a=4096, res_l=2048, spp_a=8, spp_l={'ext': 160, 'int': 256}, spp_v=96, margin=16,
+    'final': dict(res_a=4096, res_l=2048, spp_a=8, spp_l={'ext': 128, 'int': 192}, spp_v=96, margin=16,
                   pano=(4096, 2048), spp_p=256),
 }
 
