@@ -35,9 +35,15 @@ Q = {
                     pano=(1024, 512), spp_p=32),
     'mid': dict(res_a=2048, res_l=1024, spp_a=4, spp_l={'ext': 64, 'int': 96}, spp_v=32, margin=8,
                 pano=(2048, 1024), spp_p=64),
-    'final': dict(res_a=4096, res_l=2048, spp_a=8, spp_l={'ext': 128, 'int': 192}, spp_v=96, margin=16,
+    # final: ~2 h on 4 CPU cores. Interior at 3072/1536 (its texel density is higher per pixel already)
+    'final': dict(res_a={'ext': 4096, 'int': 3072}, res_l={'ext': 2048, 'int': 1536}, spp_a=8,
+                  spp_l={'ext': 64, 'int': 128}, spp_v=48, margin=16,
                   pano=(4096, 2048), spp_p=256),
 }
+
+
+def _per(v, atlas):
+    return v[atlas] if isinstance(v, dict) else v
 
 
 def log(*a):
@@ -532,21 +538,21 @@ def bake_atlases(q, moods, amb):
         if not objs:
             continue
         log('atlas', atlas)
-        img = new_img('alb_' + atlas, q['res_a'])
+        img = new_img('alb_' + atlas, _per(q['res_a'], atlas))
         set_visibility_for_bake(moods[0])
         amb.setup(moods[0])
         run_bake(objs, 'DIFFUSE', img, q['spp_a'], q['margin'], passes={'COLOR'})
         alb = img2np(img)
         np.save(os.path.join(CACHE, 'alb_%s.npy' % atlas), alb.astype(np.float16))
-        img = new_img('nrm_' + atlas, q['res_l'])
+        img = new_img('nrm_' + atlas, _per(q['res_l'], atlas))
         run_bake(objs, 'NORMAL', img, 1, q['margin'] // 2 + 2)
         nrm = img2np(img) * 2 - 1
         np.save(os.path.join(CACHE, 'nrm_%s.npy' % atlas), nrm.astype(np.float16))
-        alb_l = _resize(alb, q['res_l'])
+        alb_l = _resize(alb, _per(q['res_l'], atlas))
         for mood in moods:
             set_visibility_for_bake(mood)
             amb.setup(mood)
-            img = new_img('irr_%s_%s' % (atlas, mood), q['res_l'])
+            img = new_img('irr_%s_%s' % (atlas, mood), _per(q['res_l'], atlas))
             run_bake(objs, 'DIFFUSE', img, q['spp_l'][atlas], q['margin'] // 2 + 2, passes={'DIRECT', 'INDIRECT'})
             irr = img2np(img)
             np.save(os.path.join(CACHE, 'irr_raw_%s_%s.npy' % (atlas, mood)), irr.astype(np.float16))
@@ -555,7 +561,7 @@ def bake_atlases(q, moods, amb):
             log('  denoise %.1fs' % (time.time() - t))
             np.save(os.path.join(CACHE, 'irr_%s_%s.npy' % (atlas, mood)), irr_d.astype(np.float16))
             if any(mood in lamp_moods(m.get('emit_moods', '') or '', m.get('atlas') == 'int') for o in objs for m in o.data.materials if m):
-                img = new_img('emi_%s_%s' % (atlas, mood), q['res_a'])
+                img = new_img('emi_%s_%s' % (atlas, mood), _per(q['res_a'], atlas))
                 run_bake(objs, 'EMIT', img, q['spp_a'], q['margin'])
                 np.save(os.path.join(CACHE, 'emi_%s_%s.npy' % (atlas, mood)), img2np(img).astype(np.float16))
             else:

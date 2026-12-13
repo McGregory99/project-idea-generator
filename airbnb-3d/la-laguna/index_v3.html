@@ -352,9 +352,9 @@ function eyeExposureGuess(){evEye=evEyeT=inHouse(cam.position)?EVB.int:EVB.ext+1
 function meter(){ren.setRenderTarget(mrt);ren.render(scene,cam);ren.setRenderTarget(null);ren.readRenderTargetPixels(mrt,0,0,MW,MH,mpx);
  let s=0,ws=0;for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=(y*MW+x)*4,r=mpx[i]/255,g=mpx[i+1]/255,b=mpx[i+2]/255;
   const l=Math.max(.2126*r*r+.7152*g*g+.0722*b*b,.002),dx=(x+.5)/MW-.5,dy=(y+.5)/MH-.5,w=Math.max(.15,1-Math.hypot(dx*1.3,dy*1.6)*1.5);s+=w*Math.log2(l);ws+=w}
- const err=Math.log2(.15)-s/ws,[lo,hi]=evRange();evEyeT=Math.max(lo,Math.min(hi,evEyeT+err*.55))}
+ const err=Math.log2(.21)-s/ws,[lo,hi]=evRange();evEyeT=Math.max(lo,Math.min(hi,evEyeT+err*.55))}
 function expo(dt){const tgt=eye&&!fly?1:0;eyeW=dt?eyeW+(tgt-eyeW)*(reduce?1:1-Math.exp(-dt*3)):eyeW;
- if(eye&&!fly&&dt&&++meterN%5===0)meter();
+ if(eye&&!fly&&dt&&(meterN+=dt)>.12){meterN=0;meter()}     // ~8 meterings a second whatever the frame rate
  if(dt)evEye+=(evEyeT-evEye)*(reduce?1:1-Math.exp(-dt*2.2));
  const ev={ext:EVB.ext+(evEye-EVB.ext)*eyeW,int:EVB.int+(evEye-EVB.int)*eyeW};
  for(const o of meshes.atlas)o.material.uniforms.ex.value=2**ev[o.material.userData.atlas];
@@ -533,7 +533,7 @@ async function start(){
   for(const md of MOODS)if(md!==m0)await loadMood(md).catch(()=>{});
  }catch(err){console.error(err);$('#load p').textContent='No se pudo cargar el modelo 3D';ls.textContent=String(err.message||err)}}
 start();
-window.__dbg={ren,scene,cam,ctl,setMood,setRoof,openZone,flyTo,fitHome,enterEye,exitEye,get walkOn(){return walkOn},floorAt:(x,z)=>WG?floorAt(x,z):NaN,wk,wp,get HP(){return HP},get HT(){return HT},get mood(){return mood},get eye(){return eye},meshes};
+window.__dbg={get ev(){return{evEye,evEyeT,EVB,eyeW,range:evRange()}},ren,scene,cam,ctl,setMood,setRoof,openZone,flyTo,fitHome,enterEye,exitEye,get walkOn(){return walkOn},floorAt:(x,z)=>WG?floorAt(x,z):NaN,wk,wp,get HP(){return HP},get HT(){return HT},get mood(){return mood},get eye(){return eye},meshes};
 }
 </script>
 </body>
