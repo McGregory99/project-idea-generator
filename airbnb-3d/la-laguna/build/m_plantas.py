@@ -27,7 +27,7 @@ from lib import PI, material
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEX = os.path.join(HERE, 'tex', 'hojas.png')
-TEX_VER = 'veg-tex-3'
+TEX_VER = 'veg-tex-4'
 TS = 2048                     # texture size
 CS = 512                      # cell size
 RNG = random.Random(5150)
@@ -87,6 +87,8 @@ def _bark_scales(n, rnd, nc, nr, aspect, c_scale, c_light, c_crev, c_fib, knob=0
     """tileable trunk bark: staggered lattice of leaf-base scales (knobs lit from above), dark crevices
     and fibre. Rows of the image are up the trunk (row 0 = top)."""
     y, x = np.mgrid[0:n, 0:n] / n
+    x = x + 0.018 * _pnoise(n, 2.2, rnd)
+    y = y + 0.012 * _pnoise(n, 2.2, rnd)
     rv = y * nr
     row = np.floor(rv)
     cu = x * nc + 0.5 * (row % 2)
@@ -97,7 +99,9 @@ def _bark_scales(n, rnd, nc, nr, aspect, c_scale, c_light, c_crev, c_fib, knob=0
     hsh = np.sin(row * 12.9898 + col_ * 78.233) * 43758.5453
     hsh = hsh - np.floor(hsh)
     wob = 0.06 * _pnoise(n, 2.0, rnd)
-    d = np.abs(fu) * 2 * aspect + np.abs(fv + 0.08 * fu * fu) * 2 + wob
+    hs2 = np.sin(row * 7.13 + col_ * 3.71) * 9631.3
+    hs2 = hs2 - np.floor(hs2)
+    d = (np.abs(fu) * 2 * aspect + np.abs(fv + 0.08 * fu * fu) * 2 + wob) / (0.9 + 0.2 * hs2)
     inside = _smooth(knob + 0.12, knob - 0.08, d)
     # knob shading: top (fv < 0) lighter, lower lip darker + cast shadow under the lip
     sh = 0.55 + 0.75 * (-fv) + 0.25 * (1 - d)
@@ -360,7 +364,7 @@ def _paint_grass(rnd):
         h = S * rnd.uniform(0.35, 0.97)
         lean = rnd.gauss(0, 0.28)
         w = S * rnd.uniform(0.012, 0.022)
-        dry = rnd.random() < 0.12
+        dry = rnd.random() < 0.22
         blades.append((rnd.random(), x0, h, lean, w, dry))
     blades.sort()
     for (dep, x0, h, lean, w, dry) in blades:
@@ -369,8 +373,8 @@ def _paint_grass(rnd):
         ys = S - h * t + h * 0.12 * (lean ** 2) * t ** 2
         hw = w * (1 - t) ** 0.8 / 2 + 0.6
         sh = 0.6 + 0.5 * dep
-        cb = np.array([52, 84, 30]) * sh
-        ct = (np.array([176, 160, 96]) if dry else np.array([128, 168, 72])) * sh
+        cb = np.array([70, 96, 40]) * sh
+        ct = (np.array([180, 166, 104]) if dry else np.array([140, 162, 78])) * sh
         L = list(zip(xs - hw, ys))
         R = list(zip(xs + hw, ys))
         for k in range(9):
@@ -424,10 +428,10 @@ def _paint_panicle(rnd):
                    for v in np.linspace(0, 1, 6)]
             P.stem(pts, S * 0.005, S * 0.002, (160, 130, 90))
             for pnt in pts[1:]:
-                for _ in range(9):
-                    q = pnt + np.array([rnd.gauss(0, 1), rnd.gauss(0, 1)]) * S * 0.025
-                    c = np.array([200, 168, 118]) * rnd.uniform(0.7, 1.12)
-                    P.disc(q[0], q[1], S * rnd.uniform(0.005, 0.009), np.clip(c, 0, 255))
+                for _ in range(14):
+                    q = pnt + np.array([rnd.gauss(0, 1), rnd.gauss(0, 1)]) * S * 0.02
+                    c = np.array([206, 180, 132]) * rnd.uniform(0.7, 1.12)
+                    P.disc(q[0], q[1], S * rnd.uniform(0.003, 0.0055), np.clip(c, 0, 255))
     return P.result()
 
 
@@ -444,10 +448,10 @@ def make_texture(path=TEX):
 
     def opaque(rgb):
         return np.concatenate([rgb, np.full(rgb.shape[:2] + (1,), 255.0)], 2)
-    put('bark_palm', opaque(_bark_scales(CS, rs, 9, 4, 0.95, _hex('#776d60'), _hex('#aaa192'), _hex('#2a241f'),
-                                         _hex('#6e5a44'), knob=0.86, fib=0.6)))
-    put('bark_cycas', opaque(_bark_scales(CS, rs, 11, 6, 0.75, _hex('#5d4c38'), _hex('#93805f'), _hex('#241b14'),
-                                          _hex('#9a8460'), knob=0.9, fib=0.8, tone=0.16)))
+    put('bark_palm', opaque(_bark_scales(CS, rs, 8, 4, 0.9, _hex('#7e7466'), _hex('#b2a894'), _hex('#3e352d'),
+                                         _hex('#7a6650'), knob=0.97, fib=0.75, tone=0.16)))
+    put('bark_cycas', opaque(_bark_scales(CS, rs, 10, 6, 0.7, _hex('#5e4c37'), _hex('#8f7a58'), _hex('#33281d'),
+                                          _hex('#a08a64'), knob=1.0, fib=0.8, tone=0.18)))
     put('bark_grey', opaque(_bark_grey(CS, rs)))
 
     def arr(im):
@@ -455,32 +459,32 @@ def make_texture(path=TEX):
     put('grass', arr(_paint_grass(rnd)))
     G = lambda h: _hex(h)
     put('olea', arr(_paint_foliage(rnd, 'lanza', 0.26, 0.042, G('#4f6e36'), G('#36522a'), G('#7d9460'),
-                                   (88, 80, 60), n_side=5, per=9, bend=0.08, ang=(0.45, 0.9))))
+                                   (88, 80, 60), n_side=7, per=11, bend=0.08, ang=(0.45, 0.9))))
     put('hibisco', arr(_paint_foliage(rnd, 'oval', 0.13, 0.085, G('#3f6a2a'), G('#2c4d20'), G('#5c8040'),
-                                      (80, 70, 50), n_side=5, per=8, bend=0.1, serr=0.06,
+                                      (80, 70, 50), n_side=7, per=10, bend=0.1, serr=0.06,
                                       flowers=_fl_hibiscus, n_flowers=4)))
     put('buganvilla', arr(_paint_foliage(rnd, 'corazon', 0.085, 0.06, G('#4b7a30'), G('#33561f'),
-                                         G('#5f8a44'), (96, 80, 58), n_side=5, per=9, bend=0.05,
+                                         G('#5f8a44'), (96, 80, 58), n_side=7, per=10, bend=0.05,
                                          flowers=lambda P, x, y, r: _fl_bracts(P, x, y, r), n_flowers=11)))
     put('limon', arr(_paint_foliage(rnd, 'elip', 0.15, 0.07, G('#3d6328'), G('#27451b'), G('#5a7c40'),
-                                    (90, 84, 70), n_side=5, per=8, bend=0.12)))
+                                    (90, 84, 70), n_side=7, per=10, bend=0.12)))
     put('ficus', arr(_paint_foliage(rnd, 'elip', 0.1, 0.05, G('#4a7034'), G('#34522a'), G('#628246'),
-                                    (96, 88, 72), n_side=6, per=11, bend=0.08)))
+                                    (96, 88, 72), n_side=8, per=13, bend=0.08)))
     put('pitos', arr(_paint_foliage(rnd, 'redonda', 0.1, 0.055, G('#5a8040'), G('#3d5e2b'), G('#6f9050'),
-                                    (92, 84, 64), n_side=6, per=10, bend=0.06)))
+                                    (92, 84, 64), n_side=8, per=12, bend=0.06)))
     put('helecho', arr(_paint_fern(rnd)))
     put('jazmin', arr(_paint_foliage(rnd, 'elip', 0.075, 0.034, G('#3e6a2c'), G('#2a4c1e'), G('#557a3c'),
-                                     (84, 76, 56), n_side=6, per=11, bend=0.1,
+                                     (84, 76, 56), n_side=8, per=12, bend=0.1,
                                      flowers=_fl_jasmine, n_flowers=9)))
     put('geranio', arr(_paint_foliage(rnd, 'redonda', 0.1, 0.1, G('#4c7a34'), G('#365a26'), G('#6c9450'),
                                       (90, 110, 60), n_side=4, per=6, bend=0.0,
                                       flowers=_fl_geranium, n_flowers=4)))
     put('panicula', arr(_paint_panicle(rnd)))
     put('olea_flor', arr(_paint_foliage(rnd, 'lanza', 0.26, 0.042, G('#4f6e36'), G('#36522a'), G('#7d9460'),
-                                        (88, 80, 60), n_side=5, per=9, bend=0.08, ang=(0.45, 0.9),
+                                        (88, 80, 60), n_side=7, per=11, bend=0.08, ang=(0.45, 0.9),
                                         flowers=_fl_oleander, n_flowers=6)))
     put('buganvilla2', arr(_paint_foliage(rnd, 'corazon', 0.08, 0.058, G('#4b7a30'), G('#33561f'),
-                                          G('#5f8a44'), (96, 80, 58), n_side=6, per=8, bend=0.05,
+                                          G('#5f8a44'), (96, 80, 58), n_side=7, per=10, bend=0.05,
                                           flowers=lambda P, x, y, r: _fl_bracts(P, x, y, r, (210, 40, 140)),
                                           n_flowers=16)))
     # edge padding: transparent texels take the colour of nearby leaves (no dark fringes when filtered)
@@ -633,8 +637,27 @@ OBST = [
 EXTRA_OBST = []
 
 
+_OB = {'n': -1}
+AREAS = []          # neighbour open ground [(polygon [(x, z)], ground y)] from m_entorno
+
+
 def obstacles():
     return OBST + EXTRA_OBST
+
+
+def ob_arrays():
+    ob = OBST + EXTRA_OBST
+    if _OB['n'] != len(ob):
+        A = np.array(ob, np.float64).reshape(-1, 6)
+        _OB['lo'] = A[:, [0, 2, 4]]
+        _OB['hi'] = A[:, [1, 3, 5]]
+        _OB['n'] = len(ob)
+    return _OB['lo'], _OB['hi']
+
+
+def inside_mask(P, margin):
+    lo, hi = ob_arrays()
+    return np.all((P[:, None, :] > lo[None] - margin) & (P[:, None, :] < hi[None] + margin), axis=2)
 
 
 def in_poly(x, z, poly):
@@ -649,6 +672,11 @@ def in_poly(x, z, poly):
 
 
 def ground_y(x, z):
+    if abs(x) > 6.76 or z < -7.12 or z > 19.78:
+        for poly, y in AREAS:
+            if in_poly(x, z, poly):
+                return y
+        return 0.0
     for (hx, hz, r) in HOLES:
         if (x - hx) ** 2 + (z - hz) ** 2 < r * r:
             return GY['tierra']
@@ -657,47 +685,36 @@ def ground_y(x, z):
     for (x0, z0, x1, z1) in PICON:
         if x0 <= x <= x1 and z0 <= z <= z1:
             return GY['picon']
-    if abs(x) > 6.8 or z < -7.15 or z > 19.8:
-        return 0.0
     return GY['patio']
 
 
 def hits(P, margin=0.02, ground=True):
-    """True if any point (k,3) is inside an obstacle (or under the local ground)."""
-    P = np.asarray(P).reshape(-1, 3)
-    for (x0, x1, y0, y1, z0, z1) in obstacles():
-        m = ((P[:, 0] > x0 - margin) & (P[:, 0] < x1 + margin) & (P[:, 1] > y0 - margin) & (P[:, 1] < y1 + margin)
-             & (P[:, 2] > z0 - margin) & (P[:, 2] < z1 + margin))
-        if m.any():
-            return True
-    if ground:
-        if (P[:, 1] < 0.0).any():
-            return True
-    return False
+    """True if any point (k,3) is inside an obstacle (or below y = 0)."""
+    P = np.asarray(P, np.float64).reshape(-1, 3)
+    if inside_mask(P, margin).any():
+        return True
+    return bool(ground and (P[:, 1] < 0.0).any())
 
 
-def push_out(P, margin=0.03, iters=3):
-    """rigidly translate a small group of points (a card) out of every obstacle it pokes into."""
+def push_out(P, margin=0.03, iters=4):
+    """rigid translation that moves a small point set (card samples) out of every obstacle it pokes into."""
     P = np.array(P, np.float64)
+    mv_tot = np.zeros(3)
     for _ in range(iters):
-        moved = False
-        for (x0, x1, y0, y1, z0, z1) in obstacles():
-            lo = np.array([x0, y0, z0]) - margin
-            hi = np.array([x1, y1, z1]) + margin
-            ins = np.all((P > lo) & (P < hi), axis=1)
-            if not ins.any():
-                continue
-            Q = P[ins]
-            # candidate moves: push along -x,+x,-z,+z,+y so that every inside point leaves
-            cands = [np.array([lo[0] - Q[:, 0].max(), 0, 0]), np.array([hi[0] - Q[:, 0].min(), 0, 0]),
-                     np.array([0, 0, lo[2] - Q[:, 2].max()]), np.array([0, 0, hi[2] - Q[:, 2].min()]),
-                     np.array([0, hi[1] - Q[:, 1].min(), 0])]
-            mv = min(cands, key=lambda v: np.abs(v).sum())
-            P += mv
-            moved = True
-        if not moved:
+        M = inside_mask(P, margin)
+        if not M.any():
             break
-    return P
+        lo, hi = ob_arrays()
+        j = int(np.where(M.any(0))[0][0])
+        l, h = lo[j] - margin, hi[j] + margin
+        Q = P[M[:, j]]
+        cands = [np.array([l[0] - Q[:, 0].max(), 0, 0]), np.array([h[0] - Q[:, 0].min(), 0, 0]),
+                 np.array([0, 0, l[2] - Q[:, 2].max()]), np.array([0, 0, h[2] - Q[:, 2].min()]),
+                 np.array([0, h[1] - Q[:, 1].min(), 0])]
+        mv = min(cands, key=lambda v: np.abs(v).sum())
+        P += mv
+        mv_tot += mv
+    return P, mv_tot
 
 
 # ================================================================================================
@@ -782,7 +799,7 @@ def tube(acc, pts, radii, sides, col, wind, tex_cell=None, band=0.25, mi=0, cap=
                 ff = ff[::-1]
             F.append(ff)
             UV.append([(0, 0)] * 3 if not tex_cell else [(u0, v0)] * 3)
-    acc.add(V, F, W, 1.0 if tex_cell else 0.0, C, UV=UV, mi=mi, smooth=smooth)
+    acc.add(V, F, W, 1.0 if tex_cell else 0.0, C, UV=UV, mi=1 if tex_cell else mi, smooth=smooth)
 
 
 def ellipsoid(acc, c, r, col, wind, seg=8, rings=5, mi=0, jitter=0.0, rot=None, smooth=True, flat_bottom=None):
@@ -837,7 +854,9 @@ def card(acc, c, n, up, w, h, cell, wind_lo, wind_hi, flip=False, anchor=0.5, pu
     base = np.asarray(c, np.float64) - u * h * anchor
     P = np.array([base - r * w / 2, base + r * w / 2, base + r * w / 2 + u * h, base - r * w / 2 + u * h])
     if push:
-        P = push_out(P)
+        smp = np.array([base + r * w * a + u * h * b for a in (-0.5, 0.0, 0.5) for b in (0.0, 0.5, 1.0)])
+        _, mv = push_out(smp)
+        P = P + mv
         if P[:, 1].min() < 0.01:
             P[:, 1] += 0.01 - P[:, 1].min()
     u0, v0, u1, v1 = cell_uv(cell)
@@ -963,13 +982,13 @@ def frond(acc, base, yaw, pitch, L, droop, P, rnd_tint=1.0, dead=False, mi=0, ch
     return True
 
 
-PALM = dict(kind='palm', L=1.25, pet=0.24, pairs=34, ll=0.27, lw=0.016, alpha=(0.95, 0.5), vang=0.42, ldroop=0.42,
-            segs=2, rachis_r=0.014, wind0=0.32, roll=0.35, lat=0.06,
-            c_base='#4c6526', c_tip='#8e9a48', c_rachis='#8a8a50', c_dead0='#7a5c34', c_dead1='#a88a5c',
+PALM = dict(kind='palm', L=1.25, pet=0.2, pairs=46, ll=0.3, lw=0.023, alpha=(0.9, 0.45), vang=0.3, ldroop=0.3,
+            segs=1, rachis_r=0.014, wind0=0.32, roll=0.35, lat=0.06,
+            c_base='#4e6a2a', c_tip='#94a24e', c_rachis='#8a8a50', c_dead0='#7a5c34', c_dead1='#a88a5c',
             c_dead_rachis='#6e5636', brown_tips=0.06)
 PALM_TALL = dict(PALM, L=2.3, pairs=40, ll=0.42, lw=0.024, alpha=(1.0, 0.55), vang=0.55, ldroop=0.18, segs=1,
                  rachis_r=0.03, roll=0.2, c_base='#3f5a26', c_tip='#7d8c46', brown_tips=0.1)
-CYCAS = dict(kind='cycas', L=1.05, pet=0.16, pairs=54, ll=0.15, lw=0.0075, alpha=(1.12, 0.8), vang=0.3,
+CYCAS = dict(kind='cycas', L=1.05, pet=0.16, pairs=50, ll=0.17, lw=0.011, alpha=(1.12, 0.8), vang=0.3,
              ldroop=0.03, segs=1, rachis_r=0.009, wind0=0.12, roll=0.1, lat=0.03,
              c_base='#213d17', c_tip='#3f6a28', c_rachis='#4a5a2c', c_dead0='#6a5a2c', c_dead1='#9a8650',
              c_dead_rachis='#5a4a2a', brown_tips=0.04)
@@ -1001,8 +1020,8 @@ def palm(acc, x, z, trunks, Pp=PALM, nf=(15, 19), tall=False, dead=2, name=''):
         hb = 0.42 if tall else 0.3
         ax = nrm(P[-1] - P[-2])
         bp = np.array([top - ax * hb * 0.9 + ax * hb * f for f in np.linspace(0, 1, 6)])
-        br = r * np.array([0.92, 1.25, 1.55, 1.6, 1.35, 0.7]) * (1.15 if tall else 1.0)
-        cb = np.array([lin('#6a6052'), lin('#6b5e3e'), lin('#76683c'), lin('#7a7440'), lin('#6f7a3c'), lin('#6f8040')])
+        br = r * np.array([0.92, 1.12, 1.28, 1.25, 1.02, 0.5]) * (1.15 if tall else 1.0)
+        cb = np.array([lin('#6e6456'), lin('#6a5a3e'), lin('#70603c'), lin('#6e6a3a'), lin('#5f6c34'), lin('#5f7034')])
         tube(acc, bp, br, 10, cb, 0.22 + 0.05 * np.linspace(0, 1, 6), cap=True)
         # fronds
         N = RNG.randint(*nf)
@@ -1012,13 +1031,13 @@ def palm(acc, x, z, trunks, Pp=PALM, nf=(15, 19), tall=False, dead=2, name=''):
         for i in range(N):
             age = i / (N - 1)
             yaw = y0 + i * 2.39996 + RNG.uniform(-0.2, 0.2)
-            if age < 0.18:
-                pitch = RNG.uniform(1.05, 1.32)
-                droop = RNG.uniform(0.4, 0.7)
-                L = Ls * RNG.uniform(0.7, 0.85)
+            if age < 0.15:
+                pitch = RNG.uniform(0.9, 1.15)
+                droop = RNG.uniform(0.35, 0.6)
+                L = Ls * RNG.uniform(0.75, 0.9)
             else:
-                pitch = 0.95 - 1.05 * age + RNG.uniform(-0.12, 0.12)
-                droop = 0.7 + 1.1 * age + RNG.uniform(-0.15, 0.15)
+                pitch = 0.78 - 1.1 * age + RNG.uniform(-0.12, 0.12)
+                droop = 0.8 + 1.0 * age + RNG.uniform(-0.15, 0.15)
                 L = Ls * RNG.uniform(0.9, 1.08)
             hd = np.array([math.cos(yaw), 0, math.sin(yaw)])
             b = crown - ax * hb * 0.5 * age + hd * r * (0.5 + 0.8 * age)
@@ -1046,9 +1065,9 @@ def cycas(acc, x, z, s):
     tube(acc, P, rad, 12, lin('#5e4d3a'), 0.0, tex_cell='bark_cycas', band=0.2)
     top = np.array([x, gy + h, z])
     # woolly crown dome
-    ellipsoid(acc, top + np.array([0, 0.02, 0]), (r * 0.95, 0.09 * s, r * 0.95),
-              lambda v: lin('#8a6e48') * RNG.uniform(0.85, 1.1), 0.05, seg=10, rings=4, jitter=0.1)
-    N = int(26 * min(1.2, s))
+    ellipsoid(acc, top + np.array([0, -0.01, 0]), (r * 0.8, 0.06 * s, r * 0.8),
+              lambda v: lin('#6e5638') * RNG.uniform(0.85, 1.1), 0.05, seg=10, rings=4, jitter=0.1)
+    N = int(30 * min(1.2, s))
     y0 = RNG.uniform(0, 6.28)
     for i in range(N):
         age = i / (N - 1)
@@ -1106,7 +1125,7 @@ def foliage(acc, C, R, cells, density=2.6, size=0.42, core=True, wind=(0.25, 0.9
     return n
 
 
-def shrub(acc, x, z, w, h, cells, d=None, density=2.6, size=None, stems=3, gy=None, core_col='#1d3016'):
+def shrub(acc, x, z, w, h, cells, d=None, density=3.2, size=None, stems=3, gy=None, core_col='#1d3016'):
     gy = ground_y(x, z) if gy is None else gy
     d = d if d is not None else w
     size = size or (0.32 + 0.1 * min(1.5, h))
@@ -1177,3 +1196,702 @@ def tree(acc, x, z, h, cr, cells, trunks=1, fruit=None, nfruit=0, gy=None, densi
             ellipsoid(acc, p, np.array([0.036, 0.045, 0.036]) * RNG.uniform(0.85, 1.15),
                       lambda v: lin(fruit) * RNG.uniform(0.9, 1.08), 0.6, seg=7, rings=4)
     return C, R
+
+
+# ================================================================================================
+# strap / sword leaves (beaucarnea, aloe, sansevieria, echeveria)
+# ================================================================================================
+def strap(acc, p0, d0, L, w, curve, cols, wind, nseg=4, keel=0.0, twist=0.0, taper=0.9, side=None, mi=0):
+    """leaf blade as a strip with a mid rib: L/M/R vertices per station; curve = downward bend factor;
+    keel > 0 raises the mid rib (aloe V); cols: (c_base, c_tip) or callable(u, j) -> colour (j 0/1/2 = L/M/R)."""
+    d0 = nrm(d0)
+    sd = nrm(np.cross(d0, UP)) if side is None else nrm(side)
+    if np.linalg.norm(sd) < 1e-6:
+        sd = np.array([1.0, 0, 0])
+    nn = nrm(np.cross(sd, d0))
+    us = np.linspace(0, 1, nseg + 1)
+    V, C, W = [], [], []
+    for u in us:
+        c = p0 + d0 * L * u - UP * curve * L * u * u
+        ww = w * (1 - u) ** taper if u < 1 else 0.0
+        ww = max(ww, 0.0)
+        ang = twist * u
+        sdu = sd * math.cos(ang) + nn * math.sin(ang)
+        nnu = nn * math.cos(ang) - sd * math.sin(ang)
+        pts = [c - sdu * ww / 2, c + nnu * keel * ww, c + sdu * ww / 2] if u < 1 else [c]
+        for j, q in enumerate(pts):
+            V.append(q)
+            if callable(cols):
+                C.append(cols(u, j if u < 1 else 1))
+            else:
+                C.append(cols[0] + (cols[1] - cols[0]) * u)
+            W.append(wind[0] + (wind[1] - wind[0]) * u)
+    F = []
+    for i in range(nseg - 1):
+        a = 3 * i
+        F.append([a, a + 3, a + 4, a + 1])
+        F.append([a + 1, a + 4, a + 5, a + 2])
+    a = 3 * (nseg - 1)
+    tip = 3 * nseg
+    F.append([a, tip, a + 1])
+    F.append([a + 1, tip, a + 2])
+    V = np.array(V)
+    nf = np.cross(V[F[0][1]] - V[F[0][0]], V[F[0][3]] - V[F[0][0]])
+    if np.dot(nf, nn) < 0:
+        F = [f[::-1] for f in F]
+    acc.add(V, F, np.array(W), 0.0, np.array(C), mi=mi)
+
+
+def beaucarnea(acc, x, z):
+    """ponytail palm against the street wall (photo 20): elephant-foot base, grey arms, hair-like tufts,
+    tan flower plumes."""
+    gy = ground_y(x, z)
+    ys = np.array([-0.04, 0.06, 0.18, 0.34, 0.55, 0.85, 1.2, 1.5])
+    rs = np.array([0.36, 0.37, 0.33, 0.25, 0.17, 0.125, 0.11, 0.1])
+    P = np.stack([x + 0.0 * ys, gy + ys, z - 0.03 * ys], 1)
+    tube(acc, P, rs, 14, lin('#77736a'), 0.0, tex_cell='bark_grey', band=0.45)
+    fork = P[-1]
+    arms = [(-2.6, 0.95, 1.25), (-1.4, 1.05, 1.05), (-0.3, 0.8, 1.35), (-2.0, 1.35, 0.8), (0.9, 1.0, 0.95)]
+    tips = []
+    for (az, el, L) in arms:
+        dv = np.array([math.cos(az) * math.cos(el), math.sin(el), math.sin(az) * math.cos(el)])
+        p2 = fork + dv * L
+        p1 = fork + dv * L * 0.45 + np.array([0, 0.12, 0])
+        tt = np.linspace(0, 1, 5)[:, None]
+        pts = (1 - tt) ** 2 * fork + 2 * (1 - tt) * tt * p1 + tt * tt * p2
+        if hits(pts[1:], 0.05):
+            continue
+        tube(acc, pts, np.linspace(0.075, 0.045, 5), 7, lin('#7a756a'), 0.05 + 0.15 * np.linspace(0, 1, 5),
+             tex_cell='bark_grey', band=0.45, cap=True)
+        tips.append(p2)
+    cb, ct, cdry = lin('#3f5f2a'), lin('#6f8a44'), lin('#a59468')
+    for p in tips:
+        for i in range(46):
+            yaw = RNG.uniform(0, 6.28)
+            el = RNG.uniform(0.25, 1.35)
+            d = np.array([math.cos(yaw) * math.cos(el), math.sin(el), math.sin(yaw) * math.cos(el)])
+            L = RNG.uniform(0.55, 0.95)
+            dry = RNG.random() < 0.12
+            for _ in range(4):
+                tip = p + d * L - UP * 1.15 * L
+                mid = p + d * L * 0.5 - UP * 1.15 * L * 0.25
+                if not hits(np.array([mid, tip]), 0.03):
+                    break
+                L *= 0.75
+            cols = (cb, cdry if dry else ct)
+            strap(acc, p + d * 0.02, d, L, 0.016, 1.15, cols, (0.3, 1.0), nseg=4, twist=RNG.uniform(-1, 1))
+    # flower plumes (photo 20), crossed card pairs
+    for p in tips[1:3]:
+        a = RNG.uniform(0, 3.14)
+        hgt = RNG.uniform(0.7, 0.9)
+        dvec = nrm(np.array([RNG.uniform(-0.2, 0.2), 1.0, RNG.uniform(-0.2, 0.2)]))
+        for k in range(2):
+            n = np.array([math.cos(a + k * PI / 2), 0, math.sin(a + k * PI / 2)])
+            card(acc, p + UP * 0.05, n, dvec, hgt * 0.8, hgt, 'panicula', 0.35, 0.9, anchor=0.0, flip=k == 1)
+    return tips
+
+
+def aloe(acc, x, z, s=1.0, gy=None, kind='aloe', n=None):
+    gy = ground_y(x, z) if gy is None else gy
+    n = n or RNG.randint(14, 18)
+    if kind == 'aloe':
+        c0, c1, ct = lin('#9aa98c'), lin('#6f8f6c'), lin('#8a6a4e')
+    else:   # agave attenuata
+        c0, c1, ct = lin('#a7b893'), lin('#7f9a70'), lin('#9aa070')
+    y0 = RNG.uniform(0, 6.28)
+    for i in range(n):
+        age = i / (n - 1)
+        yaw = y0 + i * 2.39996
+        el = 1.35 - 1.0 * age + RNG.uniform(-0.1, 0.1)
+        d = np.array([math.cos(yaw) * math.cos(el), math.sin(el), math.sin(yaw) * math.cos(el)])
+        L = s * (0.28 + 0.3 * age) * RNG.uniform(0.85, 1.15)
+        w = s * (0.05 + 0.03 * age)
+        p0 = np.array([x, gy + 0.02 + 0.03 * (1 - age) * s, z]) + np.array([math.cos(yaw), 0, math.sin(yaw)]) * 0.02 * s
+        for _ in range(4):
+            tipp = p0 + d * L - UP * (0.35 + 0.5 * age) * L
+            if tipp[1] > gy + 0.03 and not hits([tipp], 0.02):
+                break
+            el += 0.2
+            d = np.array([math.cos(yaw) * math.cos(el), math.sin(el), math.sin(yaw) * math.cos(el)])
+        red = RNG.random() < 0.35
+
+        def cols(u, j, c0=c0, c1=c1, ct=ct, red=red):
+            c = c0 + (c1 - c0) * min(1, u * 1.6)
+            if j == 1:
+                c = c * 0.9
+            if red and u > 0.75:
+                c = c + (ct - c) * (u - 0.75) * 3
+            return c
+        strap(acc, p0, d, L, w, 0.35 + 0.5 * age, cols, (0.0, 0.35), nseg=4, keel=-0.25, taper=0.8)
+
+
+def echeveria(acc, x, y, z, s=1.0):
+    n = 13
+    y0 = RNG.uniform(0, 6.28)
+    cb, ct = lin('#8fae9e'), lin('#b99a94')
+    for i in range(n):
+        age = i / (n - 1)
+        yaw = y0 + i * 2.39996
+        el = 1.1 - 0.85 * age
+        d = np.array([math.cos(yaw) * math.cos(el), math.sin(el), math.sin(yaw) * math.cos(el)])
+        L = s * (0.035 + 0.035 * age)
+        hd = np.array([math.cos(yaw), 0, math.sin(yaw)])
+        p0 = np.array([x, y, z]) + hd * 0.006
+        side = np.cross(d, UP)
+        if np.linalg.norm(side) < 1e-6:
+            side = np.array([1.0, 0, 0])
+        side = nrm(side)
+        w = L * 0.55
+        V = np.array([p0, p0 + d * L * 0.45 - side * w / 2 + UP * 0.004, p0 + d * L * 0.45 + side * w / 2 + UP * 0.004,
+                      p0 + d * L])
+        F = [[0, 1, 2], [1, 3, 2]]
+        nf = np.cross(V[1] - V[0], V[2] - V[0])
+        if nf[1] < 0:
+            F = [f[::-1] for f in F]
+        acc.add(V, F, 0.05, 0.0, np.array([cb, cb, cb, ct]))
+
+
+def sansevieria(acc, x, y, z, s=1.0, n=None):
+    n = n or RNG.randint(9, 13)
+    dark, light, edge = lin('#2c4526'), lin('#5a7a44'), lin('#c9b955')
+    for i in range(n):
+        a = RNG.uniform(0, 6.28)
+        rr0 = RNG.uniform(0.0, 0.09) * s
+        p0 = np.array([x + math.cos(a) * rr0, y - 0.02, z + math.sin(a) * rr0])
+        lean = RNG.uniform(0.05, 0.3)
+        d = nrm(np.array([math.cos(a) * lean, 1.0, math.sin(a) * lean]))
+        L = s * RNG.uniform(0.38, 0.72)
+        side = np.array([-math.sin(a + RNG.uniform(-1, 1)), 0, math.cos(a + RNG.uniform(-1, 1))])
+        band = RNG.uniform(0, 6)
+
+        def cols(u, j, band=band):
+            if j != 1:
+                return edge
+            return dark + (light - dark) * (0.5 + 0.5 * math.sin(u * 22 + band)) * 0.55
+        strap(acc, p0, d, L, s * RNG.uniform(0.045, 0.065), 0.04, cols, (0.0, 0.35), nseg=5, keel=0.12,
+              twist=RNG.uniform(-0.8, 0.8), taper=0.35, side=side)
+
+
+def fern(acc, x, z, s=1.0):
+    gy = ground_y(x, z)
+    n = 7
+    for i in range(n):
+        yaw = 2 * PI * i / n + RNG.uniform(-0.3, 0.3)
+        el = RNG.uniform(0.6, 1.1)
+        d = np.array([math.cos(yaw) * math.cos(el), math.sin(el), math.sin(yaw) * math.cos(el)])
+        side = np.array([-math.sin(yaw), 0, math.cos(yaw)])
+        nv = nrm(np.cross(side, d))
+        if nv[1] < 0:
+            nv = -nv
+        card(acc, np.array([x, gy + 0.01, z]), nv, d, 0.32 * s, 0.5 * s, 'helecho', 0.05, 0.6, anchor=0.0)
+
+
+# ================================================================================================
+# bougainvillea over a wall top
+# ================================================================================================
+def drape(acc, axis, c, a0, a1, ytop, half, sides=((1, 0.9),), mound=0.35, cells=('buganvilla', 'buganvilla2'),
+          density=1.0):
+    """bougainvillea mass on a wall top: axis 'z' = wall along z at x=c (a0..a1 along z), 'x' = along x at z=c.
+    sides: ((+1/-1, hang length), ...) which faces it spills down."""
+    L = a1 - a0
+
+    def P(along, off, y):
+        return np.array([c + off, y, along]) if axis == 'z' else np.array([along, y, c + off])
+
+    def On(s):
+        return np.array([s, 0, 0.0]) if axis == 'z' else np.array([0, 0, s])
+    n_top = int(L * 9 * density)
+    for i in range(n_top):
+        al = a0 + RNG.uniform(0, 1) * L
+        prof = math.sin(PI * (al - a0) / L) ** 0.4
+        off = RNG.uniform(-half - 0.1, half + 0.1)
+        y = ytop + 0.04 + RNG.uniform(0.02, mound) * prof
+        nv = nrm(UP + rand_dir() * 0.8 + On(np.sign(off)) * 0.4)
+        upv = nrm(On(np.sign(off) if off != 0 else 1) + rand_dir() * 0.6 + UP * 0.2)
+        card(acc, P(al, off, y), nv, upv, 0.42, 0.42, cells[RNG.randrange(len(cells))], 0.3, 0.85,
+             flip=RNG.random() < 0.5)
+    for (sgn, hang) in sides:
+        n_h = int(L * 4.5 * density)
+        for i in range(n_h):
+            al = a0 + RNG.uniform(0.02, 0.98) * L
+            prof = math.sin(PI * (al - a0) / L) ** 0.5
+            hl = hang * prof * RNG.uniform(0.35, 1.0)
+            y = ytop + 0.12
+            k = 0
+            while hl > 0.12 and k < 4:
+                sz = RNG.uniform(0.32, 0.46)
+                off = sgn * (half + 0.05 + RNG.uniform(0.0, 0.12))
+                nv = nrm(On(sgn) + rand_dir() * 0.35)
+                upv = nrm(-UP + rand_dir() * 0.35)
+                card(acc, P(al + RNG.uniform(-0.05, 0.05), off, y), nv, upv, sz, sz,
+                     cells[RNG.randrange(len(cells))], 0.4, 0.95, anchor=0.0, flip=RNG.random() < 0.5)
+                y -= sz * 0.7
+                hl -= sz * 0.7
+                k += 1
+    # woody stems along the top + core mass
+    pts = np.array([P(a0 + L * f, RNG.uniform(-0.05, 0.05), ytop + 0.07 + 0.05 * math.sin(PI * f)) for f in np.linspace(0, 1, 7)])
+    tube(acc, pts, np.full(7, 0.018), 4, lin('#5a4a38'), 0.2, smooth=False)
+    cc = P((a0 + a1) / 2, 0.0, ytop + 0.05 + mound * 0.35)
+    R = np.array([half + 0.05, mound * 0.4, L * 0.46]) if axis == 'z' else np.array([L * 0.46, mound * 0.4, half + 0.05])
+    ellipsoid(acc, cc, R, lambda v: lin('#2a3a1c') * RNG.uniform(0.85, 1.15), 0.25, seg=10, rings=4,
+              flat_bottom=ytop + 0.065)
+
+
+def climber(acc, x0, z0, x1, z1, gy, top, cells, axis_off):
+    """bougainvillea trunk climbing from the bed up a wall face to its top (woody stems)."""
+    for k in range(3):
+        pts = []
+        for f in np.linspace(0, 1, 7):
+            pts.append(np.array([x0 + (x1 - x0) * f + RNG.uniform(-0.04, 0.04), gy - 0.02 + (top - gy) * f,
+                                 z0 + (z1 - z0) * f + RNG.uniform(-0.06, 0.06)]) + axis_off)
+        tube(acc, np.array(pts), np.linspace(0.03, 0.012, 7), 5, lin('#5c4c3a'), 0.12 * np.linspace(0, 1, 7),
+             smooth=False)
+
+
+# ================================================================================================
+# grass tufts
+# ================================================================================================
+def tuft(acc, x, z, s=1.0, gy=None):
+    gy = ground_y(x, z) if gy is None else gy
+    a = RNG.uniform(0, PI)
+    w = RNG.uniform(0.14, 0.24) * s
+    h = RNG.uniform(0.08, 0.17) * s
+    lean = rand_dir() * 0.25
+    for k in range(2):
+        n = np.array([math.cos(a + k * PI / 2), 0, math.sin(a + k * PI / 2)])
+        card(acc, np.array([x, gy - 0.008, z]), n, nrm(UP + lean), w, h, 'grass', 0.0, 0.55, anchor=0.0,
+             push=False, flip=RNG.random() < 0.5)
+
+
+def lawn_poly_default():
+    """old-page lawn outline (beziers sampled)."""
+    def bez3(p0, p1, p2, p3, n=12):
+        return [tuple((1 - t) ** 3 * np.array(p0) + 3 * (1 - t) ** 2 * t * np.array(p1) + 3 * (1 - t) * t * t * np.array(p2)
+                      + t ** 3 * np.array(p3)) for t in np.linspace(0, 1, n)]
+
+    def bez2(p0, p1, p2, n=8):
+        return [tuple((1 - t) ** 2 * np.array(p0) + 2 * (1 - t) * t * np.array(p1) + t * t * np.array(p2))
+                for t in np.linspace(0, 1, n)]
+    P = bez3((-5.8, 9.9), (-3.6, 8.1), (1.1, 7.8), (3.5, 8.5)) + bez2((3.5, 8.5), (4.5, 8.9), (4.5, 10))[1:]
+    P += [(4.5, 14.3)] + bez3((4.5, 14.3), (4.5, 15.2), (2.45, 15.1), (2.45, 16.1))[1:]
+    P += [(2.45, 19.3), (-5.8, 19.3)]
+    return P
+
+
+def grass(acc):
+    poly = LAWN or lawn_poly_default()
+    n = len(poly)
+    pts = []
+    for i in range(n):
+        ax, az = poly[i]
+        bx, bz = poly[(i + 1) % n]
+        L = math.hypot(bx - ax, bz - az)
+        if L < 1e-6:
+            continue
+        tx, tz = (bx - ax) / L, (bz - az) / L
+        nx, nz = tz, -tx
+        mx, mz = (ax + bx) / 2, (az + bz) / 2
+        if not in_poly(mx + nx * 0.05, mz + nz * 0.05, poly):
+            nx, nz = -nx, -nz
+        k = int(L / 0.07)
+        for j in range(k):
+            f = (j + RNG.uniform(0, 1)) / max(1, k)
+            off = RNG.uniform(0.0, 0.16) ** 1.3
+            pts.append((ax + (bx - ax) * f + nx * (off + 0.02), az + (bz - az) * f + nz * (off + 0.02),
+                        RNG.uniform(0.8, 1.25)))
+    # rims of the soil beds + bases of the steps
+    for (hx, hz, r) in HOLES:
+        for j in range(int(2 * PI * r / 0.06)):
+            a = RNG.uniform(0, 2 * PI)
+            rr0 = r + RNG.uniform(0.01, 0.12)
+            pts.append((hx + math.cos(a) * rr0, hz + math.sin(a) * rr0, RNG.uniform(0.9, 1.3)))
+    # sparse taller patches inside the lawn
+    xs = [p[0] for p in poly]
+    zs = [p[1] for p in poly]
+    k = 0
+    while k < 240:
+        x, z = RNG.uniform(min(xs), max(xs)), RNG.uniform(min(zs), max(zs))
+        if in_poly(x, z, poly):
+            pts.append((x, z, RNG.uniform(0.6, 1.0)))
+            k += 1
+    for (x, z, s) in pts:
+        if not in_poly(x, z, poly):
+            continue
+        if any((x - hx) ** 2 + (z - hz) ** 2 < r * r for hx, hz, r in HOLES):
+            continue
+        if hits([(x, 0.05, z)], 0.04, ground=False):
+            continue
+        tuft(acc, x, z, s, gy=GY['lawn'])
+    return len(pts)
+
+
+# ================================================================================================
+# string lights on the palm by the steps
+# ================================================================================================
+def string_lights(acc_cable, P, rad, mats):
+    """spiral of clear festoon bulbs up one trunk: cable (veg) + bulbs (bake, emissive)."""
+    k = len(P)
+    seg = np.linalg.norm(np.diff(P, axis=0), axis=1)
+    s = np.concatenate([[0], np.cumsum(seg)])
+    H = s[-1]
+    T, N, Bn = frames_along(P)
+    y0, y1, turns = 0.38, 0.93 * H, 3.3
+    m = 140
+    ss = np.linspace(y0, y1, m)
+    th = np.linspace(0, turns * 2 * PI, m) + 0.6
+    cen = np.stack([np.interp(ss, s, P[:, j]) for j in range(3)], 1)
+    Ni = nrm(np.stack([np.interp(ss, s, N[:, j]) for j in range(3)], 1))
+    Bi = nrm(np.stack([np.interp(ss, s, Bn[:, j]) for j in range(3)], 1))
+    ri = np.interp(ss, s, rad) * 1.04 + 0.012
+    outw = np.cos(th)[:, None] * Ni + np.sin(th)[:, None] * Bi
+    wire = cen + outw * ri[:, None]
+    tube(acc_cable, wire, np.full(m, 0.003), 4, lin('#1c1b19'), 0.05 + 0.15 * (ss / H) ** 2, smooth=False)
+    bulbs = Acc()
+    nb = 26
+    idx = np.linspace(3, m - 4, nb).astype(int)
+    out = []
+    for n_, i in enumerate(idx):
+        o = outw[i]
+        sock = wire[i] + o * 0.012
+        c = sock + o * 0.02 - UP * 0.05
+        tube(bulbs, np.array([sock + UP * 0.005, sock - UP * 0.022 + o * 0.01]), np.array([0.008, 0.008]), 6,
+             lin('#1e1e1e'), 0.0, mi=1, cap=True)
+        ellipsoid(bulbs, c, (0.023, 0.027, 0.023), lin('#f3ead8'), 0.0, seg=10, rings=6, mi=0)
+        out.append(c)
+        if n_ % 2 == 0:
+            lib.add_glow(float(c[0]), float(c[1]), float(c[2]), '#ffcf86', 0.3, ('tarde', 'noche'))
+    ob = bulbs.obj('veg_bombillas', mats, kind='bake')
+    if ob is not None:
+        ob['dens'] = 0.3
+    return out
+
+
+# ================================================================================================
+# materials
+# ================================================================================================
+def make_mats():
+    M = {}
+    M['vc'] = material('veg_vc', atlas='veg', rough=0.55, base=lambda nb: nb.mix(
+        1.0, nb.attr('vc', 'Color'), nb.ramp(nb.noise(nb.pos(), 7.0, 3), [(0.3, '#d2d2d2'), (0.7, '#ffffff')]),
+        blend='MULTIPLY'))
+    M['tex'] = material('veg_hojas', atlas='veg', rough=0.6,
+                        base=lambda nb: nb.image(TEX, nb.uv(), out='Color'),
+                        alpha=lambda nb: nb.image(TEX, nb.uv(), out='Alpha'))
+    M['bulb'] = material('veg_bombilla', base='#f3ead8', rough=0.1, atlas='ext', emit='#ffb050', emit_strength=5.0,
+                         emit_moods=('tarde', 'noche'))
+    M['black'] = material('veg_casquillo', base='#1e1e1e', rough=0.4, atlas='ext')
+    return M
+
+
+def plant_pot(acc, x, y, z, r, kind):
+    """fill a pot whose soil is at y (rim radius r)."""
+    if kind == 'sansevieria':
+        sansevieria(acc, x, y, z, s=min(1.0, r / 0.2))
+    elif kind == 'geranio':
+        C = np.array([x, y + 0.2, z])
+        foliage(acc, C, np.array([r * 1.25, 0.2, r * 1.25]), 'geranio', density=3.0, size=0.26, bottom=y,
+                wind=(0.1, 0.6), core_col='#26401c', inner=0.5, flat_y=y + 0.01)
+    elif kind == 'aloe':
+        aloe(acc, x, z, s=r / 0.3, gy=y, kind='aloe', n=12)
+    elif kind == 'agave':
+        aloe(acc, x, z, s=r / 0.28, gy=y, kind='agave', n=12)
+    else:   # echeveria cluster
+        n = max(1, int((r / 0.07) ** 2 * 0.8))
+        for i in range(n):
+            a = RNG.uniform(0, 6.28)
+            q = r * 0.62 * math.sqrt(RNG.uniform(0, 1))
+            echeveria(acc, x + math.cos(a) * q, y + 0.005, z + math.sin(a) * q, s=RNG.uniform(0.8, 1.2))
+
+
+POT_KIND = [((-0.25, 5.95), 'geranio'), ((0.55, 5.85), 'sansevieria'), ((3.35, -1.1), 'sansevieria'),
+            ((-2.4, 2.45), 'sansevieria'), ((5.25, 9.45), 'aloe'), ((3.62, 6.0), 'echeveria'),
+            ((4.95, 16.3), 'echeveria')]
+
+
+def neighbour_areas():
+    """lib.NOTES['neighbour_gardens'] (m_entorno) -> list of (polygon [(x,z)], ground y). Tolerant parser."""
+    ng = lib.NOTES.get('neighbour_gardens')
+    out = []
+    if not ng:
+        return out
+    items = ng.values() if isinstance(ng, dict) else ng
+    for it in items:
+        try:
+            y = 0.0
+            poly = None
+            if isinstance(it, dict):
+                y = float(it.get('y', it.get('ground_y', 0.0)))
+                if 'poly' in it or 'pts' in it or 'outline' in it:
+                    poly = [tuple(map(float, p[:2])) for p in (it.get('poly') or it.get('pts') or it.get('outline'))]
+                elif 'rect' in it:
+                    x0, z0, x1, z1 = map(float, it['rect'][:4])
+                    poly = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+            elif isinstance(it, (list, tuple)) and len(it) >= 4 and all(isinstance(v, (int, float)) for v in it):
+                x0, z0, x1, z1 = map(float, it[:4])
+                y = float(it[4]) if len(it) > 4 else 0.0
+                poly = [(min(x0, x1), min(z0, z1)), (max(x0, x1), min(z0, z1)), (max(x0, x1), max(z0, z1)),
+                        (min(x0, x1), max(z0, z1))]
+            elif isinstance(it, (list, tuple)) and len(it) >= 3 and isinstance(it[0], (list, tuple)):
+                poly = [tuple(map(float, p[:2])) for p in it]
+                if len(it[0]) > 2:
+                    y = float(it[0][2]) if len(it[0]) == 3 and False else y
+            if poly and len(poly) >= 3:
+                out.append((poly, y))
+        except Exception:
+            continue
+    return out
+
+
+def poly_area(poly):
+    a = 0.0
+    for i in range(len(poly)):
+        x0, z0 = poly[i - 1]
+        x1, z1 = poly[i]
+        a += x0 * z1 - x1 * z0
+    return abs(a) / 2
+
+
+def sample_in(poly, margin=0.6, tries=200):
+    xs = [p[0] for p in poly]
+    zs = [p[1] for p in poly]
+    for _ in range(tries):
+        x, z = RNG.uniform(min(xs), max(xs)), RNG.uniform(min(zs), max(zs))
+        if in_poly(x, z, poly) and all(in_poly(x + dx, z + dz, poly) for dx, dz in
+                                       ((margin, 0), (-margin, 0), (0, margin), (0, -margin))):
+            return x, z
+    return None
+
+
+def tris_of(acc):
+    return sum(len(f) - 2 for f in acc.faces)
+
+
+OUR = (-6.75, 6.75, -7.1, 19.76)     # our plot (outer wall faces)
+
+
+def neighbours(acc, budget=26000):
+    """trees + shrubs in the neighbours' open ground, climbers on their street walls, street trees."""
+    if not AREAS:
+        for (x, z, h, cr, c) in ((7.7, -4.4, 4.3, 1.5, 'ficus'), (7.75, 11.6, 3.7, 1.3, 'pitos'),
+                                 (-7.6, -7.4, 3.5, 1.2, 'ficus')):
+            tree(acc, x, z, h, cr, (c,), gy=0.0, density=2.0, size=0.5)
+        for (x, z) in ((-7.7, -4.6), (-7.8, 9.5), (-7.6, 12.4), (-7.7, 15.2), (-7.8, 18.2), (7.7, -1.6),
+                       (7.8, 1.0), (7.6, 3.2), (7.7, 8.2), (7.8, 15.4), (7.6, 17.9), (-4.6, -8.0), (-1.6, -8.1),
+                       (1.6, -8.0), (4.6, -8.1)):
+            shrub(acc, x, z, RNG.uniform(1.0, 1.4), RNG.uniform(1.4, 2.1),
+                  (('pitos',), ('olea',), ('ficus',), ('jazmin',))[RNG.randrange(4)], gy=0.0, density=2.0)
+        return
+    # keep the neighbour palms' trunks clear
+    for (x, z) in ((-7.75, 6.6), (7.8, -6.2)):
+        EXTRA_OBST.append((x - 0.6, x + 0.6, -1, 3.0, z - 0.6, z + 0.6))
+    # agreed old-page trees, when they fall in open ground
+    for (x, z, h, cr, c) in ((7.7, -4.4, 4.3, 1.5, 'ficus'), (7.75, 11.6, 3.7, 1.3, 'pitos'),
+                             (-7.6, -7.4, 3.5, 1.2, 'ficus')):
+        if any(in_poly(x, z, poly) for poly, y in AREAS):
+            tree(acc, x, z, h, cr, (c,), density=2.0, size=0.5)
+            EXTRA_OBST.append((x - 0.3, x + 0.3, -1, 1.5, z - 0.3, z + 0.3))
+
+    def near_ours(px, pz):
+        cx = min(max(px, OUR[0]), OUR[1])
+        cz = min(max(pz, OUR[2]), OUR[3])
+        return math.hypot(px - cx, pz - cz)
+    order = sorted(AREAS, key=lambda a: near_ours(sum(p[0] for p in a[0]) / len(a[0]), sum(p[1] for p in a[0]) / len(a[0])))
+    for poly, y in order:
+        if tris_of(acc) > budget:
+            break
+        A = poly_area(poly)
+        cx = sum(p[0] for p in poly) / len(poly)
+        cz = sum(p[1] for p in poly) / len(poly)
+        dist = near_ours(cx, cz)
+        near = dist < 9.0
+        # shrubs along the edges that run against our garden walls (seen over the wall tops)
+        if near:
+            n = len(poly)
+            for i in range(n):
+                ax, az = poly[i - 1]
+                bx, bz = poly[i]
+                mx, mz = (ax + bx) / 2, (az + bz) / 2
+                if near_ours(mx, mz) > 0.4:
+                    continue
+                L = math.hypot(bx - ax, bz - az)
+                tx, tz = (bx - ax) / max(L, 1e-6), (bz - az) / max(L, 1e-6)
+                nx, nz = -tz, tx
+                if not in_poly(mx + nx * 0.3, mz + nz * 0.3, poly):
+                    nx, nz = -nx, -nz
+                k = int(L / 2.3)
+                for j in range(k):
+                    f = (j + 0.5 + RNG.uniform(-0.2, 0.2)) / k
+                    x = ax + (bx - ax) * f + nx * 0.75
+                    z = az + (bz - az) * f + nz * 0.75
+                    if not in_poly(x, z, poly) or hits([(x, y + 0.8, z)], 0.5, ground=False):
+                        continue
+                    shrub(acc, x, z, RNG.uniform(1.0, 1.4), RNG.uniform(1.5, 2.3),
+                          (('pitos',), ('olea',), ('ficus',), ('jazmin',), ('hibisco',))[RNG.randrange(5)],
+                          gy=y, density=2.0)
+        nt = int(A / (30.0 if near else 55.0))
+        nt = min(nt, 3 if near else 2)
+        for k in range(nt):
+            q = sample_in(poly, 1.5)
+            if not q or hits([(q[0], y + 1.0, q[1])], 1.2, ground=False):
+                continue
+            if near:
+                tree(acc, q[0], q[1], RNG.uniform(3.4, 4.8), RNG.uniform(1.2, 1.7), (('ficus',), ('pitos',))[k % 2],
+                     gy=y, density=2.0, size=0.52)
+            else:
+                tree(acc, q[0], q[1], RNG.uniform(3.6, 5.5), RNG.uniform(1.4, 2.0), (('ficus',), ('pitos',))[k % 2],
+                     gy=y, density=1.15, size=0.85)
+            EXTRA_OBST.append((q[0] - 0.3, q[0] + 0.3, -1, y + 1.5, q[1] - 0.3, q[1] + 0.3))
+    # bougainvillea on the neighbours' street walls
+    for wc in (lib.NOTES.get('wall_climbers') or []):
+        try:
+            x0, yt, z0, x1, z1 = (float(v) for v in wc[:5])
+        except Exception:
+            continue
+        if abs(z1 - z0) < abs(x1 - x0):
+            EXTRA_OBST.append((min(x0, x1) - 0.3, max(x0, x1) + 0.3, -1, yt, (z0 + z1) / 2 - 0.17, (z0 + z1) / 2 + 0.17))
+            drape(acc, 'x', (z0 + z1) / 2, min(x0, x1), max(x0, x1), yt, 0.17, sides=((1, 0.9), (-1, 0.4)))
+        else:
+            EXTRA_OBST.append(((x0 + x1) / 2 - 0.17, (x0 + x1) / 2 + 0.17, -1, yt, min(z0, z1) - 0.3, max(z0, z1) + 0.3))
+            drape(acc, 'z', (x0 + x1) / 2, min(z0, z1), max(z0, z1), yt, 0.17, sides=((1, 0.9), (-1, 0.4)))
+    for st in (lib.NOTES.get('street_trees') or []):
+        try:
+            x, y, z = float(st[0]), float(st[1]), float(st[2])
+            h = float(st[3]) if len(st) > 3 else 5.0
+        except Exception:
+            continue
+        tree(acc, x, z, h, h * 0.32, ('ficus',), gy=y, density=1.4, size=0.75)
+
+
+# ================================================================================================
+def build():
+    lib.seed(5150)
+    RNG.seed(5150)
+    global LAWN
+    ensure_texture()
+    # --- read what the other modules told us (all optional) ---
+    gyn = lib.NOTES.get('ground_y') or {}
+    for k in GY:
+        if k in gyn:
+            GY[k] = float(gyn[k])
+    if 'lawn_y' in lib.NOTES:
+        GY['lawn'] = float(lib.NOTES['lawn_y'])
+    LAWN = [tuple(p[:2]) for p in lib.NOTES.get('lawn', [])] if lib.NOTES.get('lawn') else []
+    if not lib.NOTES.get('ground_y'):          # no m_jardin: proxy ground (2 cm slab)
+        for k in GY:
+            GY[k] = 0.02
+    if lib.NOTES.get('lawn_holes'):
+        HOLES[:] = [tuple(h[:3]) for h in lib.NOTES['lawn_holes']]
+    if lib.NOTES.get('picon'):
+        PICON[:] = [tuple(p[:4]) for p in lib.NOTES['picon']]
+    EXTRA_OBST.clear()
+    _OB['n'] = -1
+    AREAS[:] = neighbour_areas()
+    M = make_mats()
+    mats = [M['vc'], M['tex']]
+
+    def newobj(name, fn, *a, wind=0.5, **kw):
+        acc = Acc()
+        r = fn(acc, *a, **kw)
+        acc.obj(name, mats, wind=wind)
+        return r
+
+    def trunk_obst(tops, hmax=2.2):
+        for (P, rad) in tops:
+            for i in range(0, len(P) - 1, 2):
+                if P[i][1] > hmax:
+                    break
+                r = rad[i] + 0.02
+                EXTRA_OBST.append((P[i][0] - r, P[i][0] + r, P[i][1] - 0.2, P[i][1] + 0.3, P[i][2] - r, P[i][2] + r))
+
+    # --- palms (old-page positions; pygmy date palms) ---
+    acc = Acc()
+    tops = palm(acc, 1.45, 17.75, [(3.3, .35, 2.6, .1), (2.6, .5, 4.0, .09)], nf=(16, 19))
+    trunk_obst(tops)
+    cable = Acc()
+    string_lights(cable, tops[0][0], tops[0][1], [M['bulb'], M['black']])
+    acc.obj('veg_palmera_escalera', mats)
+    cable.obj('veg_luces_cable', mats, wind=0.1)
+    P0 = tops[0][0]
+    for f, w in ((0.42, 5.0), (0.72, 5.0)):
+        i = int(f * (len(P0) - 1))
+        lib.lamp(float(P0[i][0] + 0.16), float(P0[i][1]), float(P0[i][2] + 0.12), '#ffb060', w, radius=0.1,
+                 moods=('tarde', 'noche'), name='veg_luces_palmera')
+    for (nm, x, z, tr) in (('oeste', -6.05, 12.0, [(4.3, .3, 1.0, .11), (3.6, .45, 2.3, .1), (2.9, .6, -.4, .09)]),
+                           ('este', 5.85, 7.6, [(3.8, .35, -2.0, .1), (3.1, .5, -.8, .09)]),
+                           ('casa', -5.3, -2.4, [(3.1, .3, .6, .1)])):
+        acc = Acc()
+        trunk_obst(palm(acc, x, z, tr))
+        acc.obj('veg_palmera_' + nm, mats)
+    acc = Acc()
+    palm(acc, -7.75, 6.6, [(7.0, .15, .5, .17)], Pp=PALM_TALL, nf=(20, 24), tall=True, dead=3)
+    acc.obj('veg_palmera_vecina_o', mats)
+    acc = Acc()
+    palm(acc, 7.8, -6.2, [(6.2, .2, -.6, .16)], Pp=PALM_TALL, nf=(19, 22), tall=True, dead=3)
+    acc.obj('veg_palmera_vecina_e', mats)
+    # --- cycas ---
+    for i, (x, z, s) in enumerate(((1.9, 15.2, 1.0), (5.65, 17.6, 1.15), (-4.95, 3.2, 0.95))):
+        newobj('veg_cica_%d' % (i + 1), cycas, x, z, s, wind=0.3)
+        EXTRA_OBST.append((x - 0.2 * s, x + 0.2 * s, -1, 0.45 * s, z - 0.2 * s, z + 0.2 * s))
+    # --- ponytail palm against the street wall by the steps (photo 20) + fern at the palm's foot ---
+    newobj('veg_pata_elefante', beaucarnea, 2.0, 18.98)
+    EXTRA_OBST.append((1.62, 2.38, -1, 1.5, 18.6, 19.36))
+    newobj('veg_helecho', fern, 0.98, 18.02, 0.9)
+    # --- lemon tree ---
+    acc = Acc()
+    tree(acc, -4.95, 18.05, 2.45, 0.85, ('limon',), trunks=3, fruit='#e9c434', nfruit=24, density=2.8, size=0.38)
+    acc.obj('veg_limonero', mats)
+    # --- shrubs along the walls (old-page positions) ---
+    SH = [(-5.98, 6.3, 0.9, 1.1, 1.0, ('pitos',)), (-5.98, 7.9, 0.9, 1.5, 1.1, ('olea',)),
+          (-5.98, 9.95, 0.8, 1.0, 0.85, ('pitos',)), (-6.0, 13.85, 0.85, 1.2, 1.1, ('jazmin',)),
+          (-6.0, 15.6, 0.85, 1.6, 1.2, ('olea', 'olea_flor')), (-6.0, 17.2, 0.85, 1.2, 1.0, ('pitos',)),
+          (5.95, -6.1, 0.95, 2.0, 1.3, ('olea',)), (5.95, -4.3, 0.95, 1.5, 1.25, ('hibisco',)),
+          (5.95, -2.6, 0.95, 2.1, 1.35, ('olea', 'olea_flor')), (5.95, -0.8, 0.95, 1.4, 1.2, ('hibisco',)),
+          (5.95, 1.0, 0.95, 2.2, 1.4, ('olea',)), (5.95, 2.8, 0.95, 1.5, 1.25, ('hibisco',)),
+          (5.95, 4.6, 0.95, 2.0, 1.35, ('olea', 'olea_flor')),
+          (5.95, 16.35, 0.85, 1.3, 0.95, ('hibisco',)), (6.0, 18.95, 0.8, 1.5, 0.85, ('hibisco',)),
+          (-5.95, -5.9, 0.9, 1.2, 1.1, ('pitos',))]
+    acc = Acc()
+    for (x, z, w, h, d, cells) in SH:
+        shrub(acc, x, z, w, h, cells, d=d)
+    acc.obj('veg_arbustos', mats, wind=0.5)
+    # --- bougainvillea: west wall top (+ magenta bush behind the house) and the street wall ---
+    acc = Acc()
+    drape(acc, 'z', -6.6, -1.5, 5.1, 1.755, 0.175, sides=((1, 0.95), (-1, 0.5)))
+    climber(acc, -6.25, 1.6, -6.35, 1.9, GY['picon'], 1.75, None, np.array([0.0, 0, 0]))
+    drape(acc, 'z', -6.6, -4.9, -3.1, 1.755, 0.175, sides=((1, 1.2), (-1, 0.4)), density=1.1)
+    shrub(acc, -6.05, -4.0, 0.75, 1.4, ('buganvilla', 'buganvilla2'), d=1.4)
+    drape(acc, 'x', 19.605, -6.4, -3.6, 2.655, 0.18, sides=((1, 1.05), (-1, 0.32)))
+    climber(acc, -6.2, 19.28, -6.0, 19.3, GY['picon'], 2.62, None, np.array([0.0, 0, 0]))
+    acc.obj('veg_buganvillas', mats, wind=0.5)
+    # --- aloes + small succulents in the picon beds ---
+    acc = Acc()
+    for (x, z, s) in ((-4.6, -5.6, 1.1), (-5.2, -0.4, 1.0), (-4.6, 1.7, 1.15), (-5.85, 0.9, 0.9),
+                      (-5.6, 4.5, 1.05), (-4.6, -3.6, 0.95), (-5.85, -1.6, 0.9), (6.1, 6.55, 0.85)):
+        aloe(acc, x, z, s, kind='aloe' if RNG.random() < 0.6 else 'agave')
+    for (x, z) in ((-4.75, -4.65), (-5.0, 0.55), (-4.55, 3.55), (6.15, 7.15), (4.85, 18.95), (-4.5, -6.3),
+                   (-5.7, 2.6), (6.0, 15.95)):
+        for i in range(RNG.randint(3, 6)):
+            xx, zz = x + RNG.uniform(-0.2, 0.2), z + RNG.uniform(-0.2, 0.2)
+            if not hits([(xx, 0.06, zz)], 0.06, ground=False):
+                echeveria(acc, xx, ground_y(xx, zz) + 0.002, zz, RNG.uniform(0.8, 1.4))
+    acc.obj('veg_suculentas', mats, wind=0.1)
+    # --- potted plants (m_jardin pot notes [x, rim y, z, r], else the old-page pots) ---
+    acc = Acc()
+    pots = lib.NOTES.get('pots') or [[-0.25, 0.38, 5.95, 0.18], [0.55, 0.38, 5.85, 0.18], [3.35, 0.48, -1.1, 0.18],
+                                     [-2.4, 0.5, 2.45, 0.19]]
+    for i, p in enumerate(pots):
+        x, y, z, r = (float(v) for v in p[:4])
+        kind = None
+        for (q, k) in POT_KIND:
+            if abs(q[0] - x) < 0.3 and abs(q[1] - z) < 0.3:
+                kind = k
+        kind = kind or ('sansevieria', 'geranio', 'aloe', 'echeveria')[i % 4]
+        plant_pot(acc, x, y - 0.03, z, r, kind)
+    acc.obj('veg_macetas', mats, wind=0.3)
+    # --- neighbour trees + shrubs (m_entorno's open ground if it tells us, else the old-page spots) ---
+    acc = Acc()
+    neighbours(acc)
+    acc.obj('veg_vecinos', mats, wind=0.4)
+    # --- grass tufts along the lawn edge, the soil beds and in taller patches ---
+    newobj('veg_cesped', grass, wind=0.4)
+    lib.NOTES['veg'] = {'tex': 'tex/hojas.png', 'cells': {k: list(cell_uv(k, 0)) for k in CELL}}

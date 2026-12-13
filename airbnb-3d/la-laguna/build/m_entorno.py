@@ -532,11 +532,12 @@ def _plastic(nb, c, dirt=0.4):
 CAR_COL = '#36557e'
 
 
-def _car_local(nb):
+def _car_local(nb, pos=None, sgn=1.0):
+    pos = pos or CAR
     X, Y, Z = webxyz(nb)
-    lx = nb.math(X, -CAR[0], 'ADD')
-    ly = nb.math(Y, -CAR[1], 'ADD')
-    lz = nb.math(Z, -CAR[2], 'ADD')
+    lx = nb.math(nb.math(X, -pos[0], 'ADD'), sgn, 'MULTIPLY')
+    ly = nb.math(Y, -pos[1], 'ADD')
+    lz = nb.math(nb.math(Z, -pos[2], 'ADD'), sgn, 'MULTIPLY')
     az = nb.math(lz, 0.0, 'ABSOLUTE')
     return lx, ly, lz, az
 
@@ -545,12 +546,12 @@ def _bm3(nb, lx, ly, az, x0, x1, y0, y1, z0, z1, e=0.004):
     return mul(nb, band(nb, lx, x0, x1, e), band(nb, ly, y0, y1, e), band(nb, az, z0, z1, e))
 
 
-def _car_paint(nb):
-    lx, ly, lz, az = _car_local(nb)
+def _car_paint(nb, pos=None, col=CAR_COL, sgn=1.0):
+    lx, ly, lz, az = _car_local(nb, pos, sgn)
     p = nb.pos()
     up = nrm_up(nb)
-    c = nb.mix(nb.maprange(up, 0.0, 0.95), CAR_COL, mixh(CAR_COL, '#aebdcd', 0.42))
-    c = nb.mix(nb.maprange(nb.noise(p, 3.0, 3), 0.3, 0.7, 0.0, 0.12), c, sh(CAR_COL, 1.25))
+    c = nb.mix(nb.maprange(up, 0.0, 0.95), col, mixh(col, '#aebdcd', 0.42))
+    c = nb.mix(nb.maprange(nb.noise(p, 3.0, 3), 0.3, 0.7, 0.0, 0.12), c, sh(col, 1.25))
     # dust on the lower body and behind the wheels
     dust = nb.maprange(ly, 0.20, 0.55, 0.55, 0.0)
     dust = nb.math(dust, nb.maprange(nb.noise(nb.math_v(p, (2.0, 2.0, 7.0), 'MULTIPLY'), 1.5, 3), 0.3, 0.7, 0.6, 1.2),
@@ -573,19 +574,19 @@ def _car_paint(nb):
     ff = mul(nb, band(nb, rf, 0.082, 0.088, 0.002), nb.maprange(lz, 0.75, 0.8))
     c = nb.mix(clamp01(nb, add(nb, sm, bon, bons, tg, tgb, ff)), c, seam)
     # black lower bumper parts / grille / plate recess
-    gr = _bm3(nb, lx, ly, az, 1.93, 2.2, 0.30, 0.50, -0.01, 0.50)
+    gr = _bm3(nb, lx, ly, az, 1.94, 2.2, 0.33, 0.52, -0.01, 0.52)
     hc = nb.voronoi(p, 90.0, 0.2)
     gcol = nb.mix(nb.maprange(hc, 0.0, 0.3), '#4a4d51', '#0f1012')
     c = nb.mix(gr, c, gcol)
     low = add(nb, _bm3(nb, lx, ly, az, 1.86, 2.2, 0.0, 0.30, -0.01, 1.0), _bm3(nb, lx, ly, az, -2.2, -1.9, 0.0, 0.37, -0.01, 1.0))
     c = nb.mix(clamp01(nb, low), c, '#1c1d1f')
     # headlights (clear lens, chrome reflector, dark projector ring)
-    hl = _bm3(nb, lx, ly, az, 1.70, 2.2, 0.60, 0.74, 0.38, 0.86, 0.006)
+    hl = _bm3(nb, lx, ly, az, 1.82, 2.2, 0.565, 0.705, 0.40, 0.84, 0.006)
     dpx = nb.math(lx, -1.95, 'ADD')
     hcol = nb.mix(nb.maprange(nb.math(ly, 0.67, 'SUBTRACT'), -0.05, 0.05), '#aeb5bb', '#d9dee2')
-    proj = mul(nb, band(nb, az, 0.56, 0.68, 0.01), band(nb, ly, 0.625, 0.715, 0.008))
+    proj = mul(nb, band(nb, az, 0.52, 0.64, 0.01), band(nb, ly, 0.60, 0.69, 0.008))
     hcol = nb.mix(nb.math(proj, 0.55, 'MULTIPLY'), hcol, '#4f565c')
-    ind = mul(nb, nb.maprange(az, 0.74, 0.78), band(nb, ly, 0.61, 0.70, 0.005))
+    ind = mul(nb, nb.maprange(az, 0.75, 0.79), band(nb, ly, 0.575, 0.625, 0.005))
     hcol = nb.mix(nb.math(ind, 0.8, 'MULTIPLY'), hcol, '#d18a33')
     c = nb.mix(hl, c, hcol)
     # tail lights (red, inner lighter band, white reverse lamp)
@@ -843,27 +844,27 @@ def drains():
 # CAR  (generic small hatchback, ~4.0 x 1.75 x 1.5 m)
 # ---------------------------------------------------------------------------------------------
 CAR_KEYS = [  # x, ytop, belt, yedge, ybot, ws
-    (2.000, .640, .620, .620, .310, .800),
-    (1.990, .705, .685, .685, .275, .885),
-    (1.960, .752, .726, .726, .255, .935),
-    (1.900, .784, .755, .755, .245, .965),
-    (1.750, .826, .795, .795, .235, .990),
-    (1.450, .876, .840, .840, .220, 1.000),
-    (1.100, .921, .872, .872, .205, 1.000),
-    (0.800, .958, .895, .898, .200, 1.000),
-    (0.720, 1.000, .900, .945, .200, 1.000),
-    (0.400, 1.170, .912, 1.115, .200, 1.000),
-    (0.100, 1.335, .922, 1.285, .200, 1.000),
-    (-0.120, 1.430, .928, 1.375, .200, 1.000),
-    (-0.400, 1.472, .934, 1.412, .200, 1.000),
-    (-0.900, 1.478, .944, 1.414, .200, 1.000),
-    (-1.350, 1.462, .953, 1.392, .200, 1.000),
-    (-1.600, 1.440, .958, 1.355, .205, .995),
-    (-1.660, 1.430, .958, 1.340, .210, .990),
-    (-1.700, 1.370, .956, 1.300, .215, .990),
-    (-1.860, 1.120, .950, 1.080, .230, .985),
-    (-1.920, 1.030, .935, .980, .250, .975),
-    (-1.960, .970, .905, .910, .270, .955),
+    (2.000, .600, .585, .585, .300, .780),
+    (1.985, .672, .652, .652, .272, .870),
+    (1.950, .722, .698, .698, .254, .925),
+    (1.870, .763, .737, .737, .243, .960),
+    (1.700, .805, .777, .777, .234, .990),
+    (1.400, .858, .825, .825, .220, 1.000),
+    (1.100, .903, .860, .860, .205, 1.000),
+    (0.800, .948, .890, .893, .200, 1.000),
+    (0.720, .992, .898, .940, .200, 1.000),
+    (0.400, 1.160, .910, 1.105, .200, 1.000),
+    (0.100, 1.318, .920, 1.268, .200, 1.000),
+    (-0.120, 1.410, .926, 1.356, .200, 1.000),
+    (-0.400, 1.450, .932, 1.392, .200, 1.000),
+    (-0.900, 1.456, .942, 1.394, .200, 1.000),
+    (-1.350, 1.441, .951, 1.373, .200, 1.000),
+    (-1.600, 1.420, .956, 1.337, .205, .995),
+    (-1.660, 1.410, .957, 1.322, .210, .990),
+    (-1.700, 1.352, .956, 1.284, .215, .990),
+    (-1.860, 1.110, .950, 1.070, .230, .985),
+    (-1.920, 1.025, .935, .975, .250, .975),
+    (-1.960, .968, .905, .908, .270, .955),
     (-1.990, .905, .865, .865, .300, .910),
     (-2.000, .850, .815, .815, .330, .830),
 ]
@@ -886,9 +887,14 @@ def _car_params():
     return fine, out
 
 
-def car():
-    cx, cy, cz = CAR
+def car(pos=CAR, col=CAR_COL, tag='', lod=1):
+    """generic hatchback at pos facing +x. lod 2 = fewer rings / wheel segments (background cars)."""
+    cx, cy, cz = pos
     fine, P = _car_params()
+    kp = 'car' + tag
+    if kp not in M:
+        M[kp] = material('ent_coche_pintura' + tag, atlas='ext', rough=0.25,
+                         base=lambda nb: _car_paint(nb, pos, col))
 
     def par(name, x):
         return float(np.interp(x, fine, P[name]))
@@ -901,14 +907,14 @@ def car():
         return yb + 0.004
     # stations
     st = set()
-    for x in np.linspace(-2.0, 2.0, 34):
+    for x in np.linspace(-2.0, 2.0, 34 if lod == 1 else 16):
         st.add(round(float(x), 4))
     for x in (2.0, 1.995, 1.99, 1.975, 1.96, 1.93, 1.9, 1.85, 0.80, 0.745, 0.73, 0.70, -0.10, -0.12, -0.30, -0.40,
               -1.06, -1.10, -1.33, -1.66, -1.69, -1.70, -1.80, -1.885, -1.90, -1.93, -1.96, -1.975, -1.99, -1.995,
               -2.0):
         st.add(x)
     for xa in AXLES:
-        for i in range(-9, 10):
+        for i in range(-9, 10, lod):
             st.add(round(xa + 0.405 * i / 9, 4))
     S = sorted(st, reverse=True)
     S2 = [S[0]]
@@ -1019,9 +1025,11 @@ def car():
             for l in ff.loops:
                 l[uvl].uv = (l.vert.co.y, l.vert.co.z)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    body = lib._new_obj('ent_coche', bm, [M[m] for m in mats], 0, 0, 0, 0, 'bake', 'base', 0.8, 'Escena')
+    body = lib._new_obj('ent_coche' + tag, bm, [M[kp] if m == 'car' else M[m] for m in mats], 0, 0, 0, 0, 'bake',
+                        'base', 0.8 if lod == 1 else 0.5, 'Escena')
     # ---- wheels: tyre (lathe, axis across the car) + alloy rim
-    w = Acc('ent_coche_ruedas', dens=0.8, smooth=True, share=True)
+    w = Acc('ent_coche_ruedas' + tag, dens=0.8 if lod == 1 else 0.5, smooth=True, share=True)
+    nw = 24 if lod == 1 else 16
     TY = [(0.200, 0.084), (0.222, 0.097), (0.262, 0.100), (0.292, 0.094), (0.305, 0.078), (0.310, 0.050),
           (0.311, 0.0), (0.310, -0.050), (0.305, -0.078), (0.292, -0.094), (0.262, -0.100), (0.222, -0.097),
           (0.200, -0.084)]
@@ -1032,36 +1040,43 @@ def car():
             zc = cz + side * 0.752
             c = (cx + xa, cy + WR - 0.006, zc)
             ax = 'z' if side > 0 else '-z'
-            w.lathe(TY, M['car_tyre'], c, axis=ax, n=24, ref=(0.255, 0.0))
-            w.lathe(RIM, M['car_rim'], c, axis=ax, n=24, ref=(0.1, -1.0), uvmode='plane')
+            w.lathe(TY, M['car_tyre'], c, axis=ax, n=nw, ref=(0.255, 0.0))
+            w.lathe(RIM, M['car_rim'], c, axis=ax, n=nw, ref=(0.1, -1.0), uvmode='plane')
             # brake disc / hub seen through the spokes
             w.lathe([(0.0, 0.0), (0.17, 0.0)], M['car_under'], c, axis=ax, n=16, ref=(0.1, -1.0))
-    w.done()
+    wob = w.done()
     # ---- details: mirrors, handles, plates, wipers, antenna, side trims
-    d = Acc('ent_coche_detalles', dens=0.8, share=True)
+    d = Acc('ent_coche_detalles' + tag, dens=0.8 if lod == 1 else 0.5, share=True)
     for side in (1, -1):
         zo = cz + side * 0.86
-        # mirror: arm + housing (body colour) + black base
-        d.box(cx + 0.58, cx + 0.70, cy + 0.93, cy + 0.98, min(zo, zo + side * 0.06), max(zo, zo + side * 0.06),
-              M['car_blk'], skip=())
-        z0, z1 = sorted((zo + side * 0.05, zo + side * 0.22))
-        d.box(cx + 0.55, cx + 0.71, cy + 0.94, cy + 1.07, z0, z1, M['car'], skip=(),
-              mats={'-x': M['car_blk']})
+        # mirror: black arm + glass on the back of the rounded housing (housing: lib.box below)
+        z0, z1 = sorted((cz + side * 0.835, cz + side * 0.915))
+        d.box(cx + 0.60, cx + 0.68, cy + 0.95, cy + 0.99, z0, z1, M['car_blk'], skip=())
+        z0, z1 = sorted((cz + side * 0.915, cz + side * 1.065))
+        d.box(cx + 0.553, cx + 0.562, cy + 0.957, cy + 1.04, z0, z1, M['car_chrome'], skip=('+x',))
         # door handles
         for hx in (0.10, -0.92):
             z0, z1 = sorted((cz + side * 0.861, cz + side * 0.885))
             d.box(cx + hx - 0.075, cx + hx + 0.075, cy + 0.865, cy + 0.895, z0, z1, M['car_blk'], skip=())
     # number plates
+    puv = [(-0.26, -0.056), (0.26, -0.056), (0.26, 0.056), (-0.26, 0.056)]
     for (x0, x1, yc) in ((2.0 + 0.012, 2.0 + 0.022, 0.40), (-2.0 - 0.022, -2.0 - 0.012, 0.60)):
-        d.box(cx + x0, cx + x1, cy + yc - 0.056, cy + yc + 0.056, cz - 0.26, cz + 0.26, M['car_plate'], skip=(),
-              mats={'+x': M['car_plate'] if x0 > 0 else M['car_blk'], '-x': M['car_plate'] if x0 < 0 else M['car_blk']})
+        a, b, y0, y1, z0, z1 = cx + x0, cx + x1, cy + yc - 0.056, cy + yc + 0.056, cz - 0.26, cz + 0.26
+        d.box(a, b, y0, y1, z0, z1, M['car_blk'], skip=('+x', '-y') if x0 > 0 else ('-x', '-y'))
+        if x0 > 0:
+            d.poly([(b, y0, z1), (b, y0, z0), (b, y1, z0), (b, y1, z1)], M['car_plate'], uvs=puv, n=(1, 0, 0))
+        else:
+            d.poly([(a, y0, z0), (a, y0, z1), (a, y1, z1), (a, y1, z0)], M['car_plate'], uvs=puv, n=(-1, 0, 0))
     # wipers (lying on the windscreen base)
     for zz in (-0.05, 0.45):
-        d.tube([(cx + 0.74, cy + 0.975, cz + zz - 0.38), (cx + 0.62, cy + 1.04, cz + zz + 0.12)], 0.008,
+        d.tube([(cx + 0.745, cy + 0.987, cz + zz - 0.38), (cx + 0.63, cy + 1.05, cz + zz + 0.12)], 0.008,
                M['car_blk'], n=5)
     # roof antenna
-    d.tube([(cx - 1.45, cy + 1.46, cz), (cx - 1.62, cy + 1.62, cz)], 0.007, M['car_blk'], n=5)
-    d.done()
+    d.tube([(cx - 1.45, cy + 1.44, cz), (cx - 1.62, cy + 1.60, cz)], 0.007, M['car_blk'], n=5)
+    det = d.done()
+    mir = [lib.box(0.115, 0.125, 0.19, M[kp], cx + 0.62, cy + 0.94, cz + side * 0.99, name='ent_coche_espejo',
+                   bevel=0.04, seg=2, bottom=True, dens=0.8) for side in (1, -1)]
+    det = lib.join([det] + mir, 'ent_coche_detalles' + tag)
     return body
 
 
@@ -1441,7 +1456,7 @@ def make_nb_mats():
     mt('solar', 'panel_solar', rough=0.3, base=lambda nb: nb.mix(
         nb.brick(nb.uv(), '#ffffff', '#ffffff', '#000000', scale=1.0, mortar_size=0.01, w=0.16, h=0.16, offset=0.0,
                  out='Factor'), '#1b2a45', '#7f8790'))
-    mt('cesped', 'cesped_vecino', base=_lawn, rough=0.95)
+    mt('cesped', 'cesped_vecino', base=lambda nb: _lawn(nb, '#56702f', '#8d9a55', 0.45), rough=0.95)
     mt('cesped_seco', 'cesped_seco', base=lambda nb: _lawn(nb, '#6c7334', '#a69a5c', 0.6), rough=0.95)
     mt('tierra', 'tierra', base=_soil, rough=0.95)
     mt('picon', 'picon', base=_picon, rough=0.95)
@@ -1996,8 +2011,19 @@ def nb_east1(A, D):
     garden(D, 11.2, 15.0, 12.6, 19.45, yg + 0.01, 'losa_g', note=False)
     garden(D, 12.6, 15.0, 13.6, 19.45, yg, 'picon')
     CLIMB.append([8.6, 2.85, 19.6, 12.1, 19.6])
+    # pergola over the back patio (wood posts + slats)
+    for (px, pz) in ((8.0, 0.8), (12.0, 0.8)):
+        A.box(px - 0.06, px + 0.06, yg + 0.02, yg + 2.45, pz - 0.06, pz + 0.06, M['madera_m'], skip=('-y',))
+    for zz in (0.8, 3.95):
+        A.box(7.85, 12.15, yg + 2.45, yg + 2.6, zz - 0.05, zz + 0.05, M['madera_m'], skip=())
+    for k in range(9):
+        xx = 8.0 + 4.0 * k / 8
+        A.box(xx - 0.03, xx + 0.03, yg + 2.6, yg + 2.68, 0.6, 3.99, M['madera_m'], skip=('+z',))
+    # garden shed against the north wall
+    house(A, dict(box=(14.6, 17.2, -6.9, -4.9), yf=yg + 0.05, yb=yg - 0.05, fl=[2.1], mat='blanco', par=0.12,
+                  rmat='azotea_g', ops={'S': [(0.4, 1.2, 0, 'door', dict(door='puerta_v'))]}), 1)
     # boundary walls: E1/E2 (x = 17.5) and E1/N1 (z = -7.1)
-    wall(D, 17.4, -7.1, 17.6, 19.45, -0.05, 2.15, rev('gris'))
+    wall(D, 17.4, -7.1, 17.6, 19.45, -0.05, 2.15, rev('blanco'))
     wall(D, 6.80, -7.2, 17.4, -7.0, -0.05, 1.95, rev('gris'), ends=(True, False))
 
 
@@ -2037,7 +2063,9 @@ def nb_west1(A, D):
     garden(D, -8.3, 2.0, -6.75, 12.5, yg, 'picon')
     garden(D, -17.0, 2.0, -16.3, 12.5, yg, 'hormigon', note=False)
     CLIMB.append([-17.0, 2.3, 19.6, -12.8, 19.6])
-    wall(D, -17.1, -7.1, -16.9, 19.52, -0.05, 2.0, rev('gris'))
+    house(A, dict(box=(-16.85, -14.6, -6.95, -4.6), yf=0.05, yb=-0.05, fl=[2.05], mat='hueso', par=0.12,
+                  rmat='azotea_r', ops={'E': [(0.5, 1.3, 0, 'door', dict(door='puerta'))]}), 1)
+    wall(D, -17.1, -7.1, -16.9, 19.52, -0.05, 2.0, rev('crema'))
     wall(D, -16.9, -7.2, -6.80, -7.0, -0.05, 1.75, rev('gris'), ends=(False, True))
 
 
@@ -2086,31 +2114,34 @@ def nb_north(A, D):
                         ops={'S': [(1.2, 2.1, 0, 'door', dict())]}))
     house(A, H3, 2)
     # back gardens (y = 0) up to our north wall, side walls
-    garden(D, -4.2, -17.0, 5.8, -7.15, 0.0, 'cesped')
+    garden(D, -4.2, -17.0, 5.8, -7.15, 0.0, 'cesped_seco')
+    house(A, dict(box=(-13.2, -10.6, -11.6, -9.4), yf=0.05, yb=-0.05, fl=[2.1], mat='blanco', par=0.12,
+                  rmat='azotea_g', ops={'S': [(0.8, 1.6, 0, 'door', dict(door='puerta_n'))]}), 1)
     garden(D, 5.8, -16.2, 16.0, -7.2, 0.0, 'cesped_seco')
     garden(D, -14.5, -18.6, -4.2, -7.2, 0.0, 'tierra')
     for (x, za) in ((-4.2, -17.0), (5.8, -16.2), (16.0, -16.2), (-14.5, -18.6)):
-        wall(D, x - 0.1, za, x + 0.1, -7.2 if abs(x) > 6.8 else -7.15, -0.05, 1.8, rev('gris'))
+        wall(D, x - 0.1, za, x + 0.1, -7.2 if abs(x) > 6.8 else -7.15, -0.05, 1.8,
+             rev('hueso' if x < 0 else 'blanco'))
 
 
 def nb_across(A, D):
     """houses across the street, raised on basalt retaining walls (La Laguna is hilly)."""
-    # ---- A1: opposite our gate - garage + door at the sidewalk, living floor above, balcony
-    H = dict(box=(-4.2, 5.6, FRONT_S, 38.0), yf=SWY, yb=SWY - 0.04, fl=[2.8, 2.85], mat='melocoton', par=0.8,
+    # ---- A1: opposite our gate - garage + door at the sidewalk, living floor above, balcony (photo 03:
+    #      a cream/peach two-storey house shows above our street wall)
+    H = dict(box=(-1.0, 5.6, FRONT_S, 38.0), yf=SWY, yb=SWY - 0.04, fl=[2.8, 2.85], mat='melocoton', par=0.8,
              trim='blanco', plinth=('canteria', SWY + 0.55), rmat='azotea_r',
-             ops={'N': [(0.4, 3.0, 0, 'garage', dict(door='garaje_b', head=2.3)),
-                        (5.0, 6.0, 0, 'door', dict(door='puerta', steps=[(SWY - 0.03, SWY + 0.03, 0.32)], lamp=True)),
-                        (7.9, 9.0, 0, 'win', dict(reja=True, frame='marco_b', sill=1.0, blind=0.5,
-                                                  blind_mat='persiana_b')),
-                        (1.5, 2.7, 1, 'win', dict(shut='contra_v', frame='madera_v')),
-                        (4.0, 5.0, 1, 'win', dict(shut='contra_v', frame='madera_v', glass='vidrio_luz')),
-                        (5.8, 7.2, 1, 'balc', dict(frame='madera_v', bal=dict(ext=1.2, dep=0.85))),
-                        (8.0, 9.0, 1, 'win', dict(shut='contra_v', frame='madera_v'))],
+             ops={'N': [(0.35, 2.85, 0, 'garage', dict(door='garaje_b', head=2.3)),
+                        (3.45, 4.45, 0, 'door', dict(door='puerta', steps=[(SWY - 0.03, SWY + 0.03, 0.32)], lamp=True)),
+                        (5.15, 6.15, 0, 'win', dict(reja=True, frame='marco_b', sill=1.0, blind=0.5,
+                                                    blind_mat='persiana_b')),
+                        (0.7, 1.8, 1, 'win', dict(shut='contra_v', frame='madera_v')),
+                        (2.75, 4.05, 1, 'balc', dict(frame='madera_v', bal=dict(ext=0.55, dep=0.85))),
+                        (5.0, 6.0, 1, 'win', dict(shut='contra_v', frame='madera_v', glass='vidrio_luz'))],
                   'W': [(3.0, 4.0, 1, 'win', dict(frame='marco_b')), (6.0, 7.2, 1, 'win', dict(frame='marco_b'))],
                   'E': [(2.6, 3.6, 1, 'win', dict(frame='marco_b', glass='vidrio_luz2')),
                         (5.6, 6.8, 1, 'win', dict(frame='marco_b'))],
-                  'S': [(1.5, 2.7, 1, 'win', dict()), (5.0, 6.2, 1, 'win', dict())]},
-             tanks=[(-3.0, 36.6, 0.55, 1.15), (-1.8, 36.6, 0.55, 1.15)], solar=[(2.4, 34.0, 2.0, 'termo')],
+                  'S': [(1.0, 2.2, 1, 'win', dict()), (4.2, 5.4, 1, 'win', dict())]},
+             tanks=[(0.0, 36.6, 0.55, 1.15), (1.2, 36.6, 0.55, 1.15)], solar=[(3.3, 34.0, 2.0, 'termo')],
              antenna=[(4.8, 36.8)], pipes=[(5.66, 28.6)])
     house(A, H, 2)
     # ---- A2: ochre single storey + roof room, raised front garden behind a basalt wall
@@ -2134,19 +2165,21 @@ def nb_across(A, D):
     garden(D, 15.4, 32.5, 16.0, 42.0, yg, 'hormigon', note=False)
     # ---- A3: pale green, set back (the 'calle' camera sits above its front garden)
     yg = 2.0
-    H = dict(box=(-13.4, -5.2, 33.0, 42.0), yf=yg + 0.12, yb=yg - 0.05, fl=[3.0], mat='verde', par=0.5, alero='N',
+    H = dict(box=(-13.4, -2.0, 33.0, 42.0), yf=yg + 0.12, yb=yg - 0.05, fl=[3.0], mat='verde', par=0.5, alero='N',
              trim='blanco', plinth=('zocalo', yg + 0.45), rmat='azotea_t',
              ops={'N': [(0.8, 2.0, 0, 'win', dict(blind=0.3, blind_mat='persiana_b')),
                         (2.8, 4.0, 0, 'win', dict(blind=0.6, blind_mat='persiana_b')),
                         (4.8, 5.8, 0, 'door', dict(steps=[(yg - 0.02, yg + 0.12, 0.35)], lamp=True)),
-                        (6.6, 7.8, 0, 'win', dict(blind=0.2, blind_mat='persiana_b', glass='vidrio_luz2'))]},
-             tanks=[(-12.4, 40.8, 0.5, 1.0)], solar=[(-8.0, 39.5, 2.0, 'termo')])
+                        (6.6, 7.8, 0, 'win', dict(blind=0.2, blind_mat='persiana_b', glass='vidrio_luz2')),
+                        (9.2, 10.4, 0, 'win', dict(blind=0.5, blind_mat='persiana_b'))],
+                  'E': [(3.0, 4.2, 0, 'win', dict(blind=0.4, blind_mat='persiana_b'))]},
+             tanks=[(-12.4, 40.8, 0.5, 1.0)], solar=[(-7.0, 39.5, 2.0, 'termo')])
     house(A, H, 2)
-    retaining(A, -14.0, -4.2, yg, gate=(-7.6, -6.6), top='fence')
-    garden(D, -14.0, FRONT_S + 0.35, -4.2, 33.0, yg, 'cesped')
-    garden(D, -14.0, 42.0, -4.5, 44.0, yg, 'tierra')
+    retaining(A, -14.0, -1.0, yg, gate=(-7.6, -6.6), top='fence')
+    garden(D, -14.0, FRONT_S + 0.35, -1.0, 33.0, yg, 'cesped')
+    garden(D, -14.0, 42.0, -1.3, 44.0, yg, 'tierra')
     garden(D, -14.0, 33.0, -13.4, 42.0, yg, 'picon')
-    garden(D, -5.2, 33.0, -4.2, 42.0, yg, 'picon')
+    garden(D, -2.0, 33.0, -1.0, 42.0, yg, 'losa_g', note=False)
     # ---- A4: terracotta two storeys, garage at the street
     H = dict(box=(16.0, 25.5, FRONT_S, 37.0), yf=SWY, yb=SWY - 0.04, fl=[2.7, 2.8], mat='terracota', par=0.7,
              trim='blanco', plinth=('zocalo_os', SWY + 0.5), rmat='azotea_g',
@@ -2172,16 +2205,21 @@ def nb_across(A, D):
                         (2.6, 3.5, 1, 'balc', dict(frame='madera_v', head=2.3,
                                                    bal=dict(ext=1.0, dep=0.75, kind='wood', slab='madera_m'))),
                         (4.4, 5.3, 1, 'balc', dict(frame='madera_v', head=2.3)),
-                        (7.4, 8.5, 1, 'win', dict(frame='madera_v', shut='contra_v', head=2.3))]},
+                        (7.4, 8.5, 1, 'win', dict(frame='madera_v', shut='contra_v', head=2.3))],
+                  'E': [(5.6, 6.5, 0, 'win', dict(frame='madera_v', reja=True, sill=0.9, head=2.2)),
+                        (2.0, 3.0, 1, 'win', dict(frame='madera_v', shut='contra_v', head=2.3)),
+                        (6.0, 7.0, 1, 'win', dict(frame='madera_v', shut='contra_v', head=2.3,
+                                                  glass='vidrio_luz'))]},
              pipes=[])
     house(A, H, 2)
     # ---- the corner plaza (west) with benches; trees by m_plantas (street_trees)
     plaza(A, D)
     # back gardens of the A row + walls between A plots
-    for (x0, x1, y) in ((-4.5, 6.0, 2.35), (16.0, 25.5, 2.45), (-24.0, -14.0, 2.3)):
-        garden(D, x0, 38.0 if x0 == -4.5 else 37.5 if x0 == -24.0 else 37.0, x1, 44.0, y, 'cesped_seco')
-    for x in (-24.0, -14.0, -4.5, 6.0, 16.0, 25.5):
-        wall(D, x - 0.1, 38.0 if x in (-4.5, 6.0) else 37.0 if x > 15 else 37.5, x + 0.1, 43.9, 1.3, 3.6, rev('gris'),
+    for (x0, x1, y) in ((-1.3, 6.0, 2.35), (16.0, 25.5, 2.45), (-24.0, -14.0, 2.3)):
+        garden(D, x0, 38.0 if x0 == -1.3 else 37.5 if x0 == -24.0 else 37.0, x1, 44.0, y,
+               'cesped_seco' if x0 != -1.3 else 'barro')
+    for x in (-24.0, -14.0, -1.3, 6.0, 16.0, 25.5):
+        wall(D, x - 0.1, 38.0 if x in (-1.3, 6.0) else 37.0 if x > 15 else 37.5, x + 0.1, 43.9, 1.3, 3.6, rev('gris'),
              ends=(False, False))
 
 
@@ -2480,7 +2518,8 @@ def house_b(A, box, front, yf, yb, ybs, fl, colour, rng, garage=True, shop=False
 def near_rest(A, D):
     """Tier B plots of our block and of the block across (outside the detailed neighbours)."""
     rng = random.Random(55)
-    gw = rev('gris')
+    wc = random.Random(7)
+    gw = lambda: rev(wc.choice(['gris', 'gris', 'blanco', 'crema', 'hueso']))
     # ---------------- our block, street row (fronts on our sidewalk, gardens behind) -------------
     house_b(A, (-35.5, -26.8, 8.5, FRONT_N), 'S', SWY + 0.12, -0.05, {'S': SWY - 0.04, 'W': 0.3}, [3.0, 2.8, 2.7],
             'azul', rng, shop=True, side_ops=('W',))
@@ -2503,13 +2542,13 @@ def near_rest(A, D):
     garden(D, 26.1, -7.1, 33.8, 7.0, 0.5, 'tierra')
     garden(D, 26.1, 7.0, 26.3, 19.45, 0.5, 'hormigon', note=False)
     # plot walls
-    wall(D, -26.6, -7.1, -26.4, 19.45, -0.05, 2.0, gw, ends=(False, False))
-    wall(D, 25.9, -7.1, 26.1, 19.45, -0.05, 2.2, gw, ends=(False, False))
-    wall(D, -35.3, -7.2, -17.1, -7.0, -0.05, 1.9, gw, ends=(False, False))
-    wall(D, 17.6, -7.2, 33.8, -7.0, -0.05, 2.2, gw, ends=(False, False))
+    wall(D, -26.6, -7.1, -26.4, 19.45, -0.05, 2.0, gw(), ends=(False, False))
+    wall(D, 25.9, -7.1, 26.1, 19.45, -0.05, 2.2, gw(), ends=(False, False))
+    wall(D, -35.3, -7.2, -17.1, -7.0, -0.05, 1.9, gw(), ends=(False, False))
+    wall(D, 17.6, -7.2, 33.8, -7.0, -0.05, 2.2, gw(), ends=(False, False))
     # walls on the cross streets (between the corner houses)
-    wall(D, -35.5, -17.5, -35.3, 8.5, -0.45, 1.9, gw, ends=(False, False))
-    wall(D, 33.8, -16.5, 34.0, 7.0, -0.45, 2.4, gw, ends=(False, False))
+    wall(D, -35.5, -17.5, -35.3, 8.5, -0.45, 1.9, gw(), ends=(False, False))
+    wall(D, 33.8, -16.5, 34.0, 7.0, -0.45, 2.4, gw(), ends=(False, False))
     # ---------------- our block, north-street row (fronts on the north street) -------------------
     zf = Z_N + HW + SWW            # -28.5
     ys = N_SW
@@ -2527,8 +2566,8 @@ def near_rest(A, D):
     garden(D, -25.0, -19.0, -14.5, -7.2, 0.0, 'tierra')
     garden(D, 16.0, -18.0, 25.0, -7.2, 0.0, 'cesped_seco')
     garden(D, 25.0, -16.5, 33.8, -7.2, 0.0, 'tierra')
-    for (x, za) in ((-25.0, -17.5), (-14.5, -18.6), (16.0, -16.2), (25.0, -16.5)):
-        wall(D, x - 0.1, za, x + 0.1, -7.2, -0.05, 1.8, gw, ends=(False, False))
+    for (x, za) in ((-25.0, -17.5), (25.0, -16.5)):
+        wall(D, x - 0.1, za, x + 0.1, -7.2, -0.05, 1.8, gw(), ends=(False, False))
     # detailed north plots (N1..N3, nb_north): front strips + side passages closed by gate walls
     for (x0, x1) in ((-14.5, -4.2), (-4.2, 5.8), (5.8, 16.0)):
         garden(D, x0, zf, x1, -28.0, ys - 0.005, 'losa_g', note=False)
@@ -2564,11 +2603,11 @@ def near_rest(A, D):
             garden(D, hx1, zs - d, x1, zs - 0.2, 2.6, 'hormigon', note=False)
             wall(D, hx1, zs - 0.2, x1, zs, ys - 0.1, 3.7, rev(col), ends=(False, False))
         if x1 < 30:
-            wall(D, x1 - 0.1, 44.1, x1 + 0.1, zs - 0.2, 2.0, 4.3, gw, ends=(False, False))
-    wall(D, BLK_X0 + 0.2, 43.9, BLK_X1 - 0.2, 44.1, 1.7, 4.2, gw, ends=(False, False))
+            wall(D, x1 - 0.1, 44.1, x1 + 0.1, zs - 0.2, 2.0, 4.3, gw(), ends=(False, False))
+    wall(D, BLK_X0 + 0.2, 43.9, BLK_X1 - 0.2, 44.1, 1.7, 4.2, gw(), ends=(False, False))
     # cross-street walls of the across block
-    wall(D, -35.5, 43.9, -35.3, zs - dd[-35.5], 1.6, 4.2, gw, ends=(False, False))
-    wall(D, 33.8, 39.0, 34.0, zs - dd[26.0], 1.4, 4.2, gw, ends=(False, False))
+    wall(D, -35.5, 43.9, -35.3, zs - dd[-35.5], 1.6, 4.2, gw(), ends=(False, False))
+    wall(D, 33.8, 39.0, 34.0, zs - dd[26.0], 1.4, 4.2, gw(), ends=(False, False))
 # ---------------------------------------------------------------------------------------------
 # context town: blocks of simple houses with painted window bands, parks, fields
 # ---------------------------------------------------------------------------------------------
@@ -2880,6 +2919,7 @@ def build():
     # --- our street
     street()
     car()
+    car(pos=(-13.0, SY, 25.42), col='#b9bab6', tag='_2', lod=2)      # silver, far lane
     farola(LAMP[0], LAMP[1], light=True, watts=110.0, name='ent_farola')
     farola(-22.0, 27.05, light=True, watts=90.0, name='ent_farola_b')
     farola(30.4, 20.25, light=True, watts=90.0, name='ent_farola_c')
