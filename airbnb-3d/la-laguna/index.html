@@ -273,7 +273,10 @@ const glowFS=`varying vec3 vC;varying float vA;void main(){vec2 p=gl_PointCoord*
 /* ============ loading ============ */
 const lb=$('#lb'),ls=$('#ls');let loadFrac=0;
 const prog=(f,msg)=>{loadFrac=Math.max(loadFrac,f);lb.style.width=(loadFrac*100).toFixed(0)+'%';if(msg)ls.textContent=msg};
-async function fetchBin(url,f0,f1){const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);const n=+r.headers.get('content-length')||0;
+// binary files are published as base64 text (*.txt): the page host serves only web file types
+function unb64(buf){const s=atob(new TextDecoder().decode(buf).replace(/\s+/g,'')),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer}
+async function fetchBin(url,f0,f1){const b=await fetchRaw(url,f0,f1);return /\.txt$/.test(url)?unb64(b):b}
+async function fetchRaw(url,f0,f1){const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);const n=+r.headers.get('content-length')||0;
  if(!r.body||!n){const b=await r.arrayBuffer();prog(f1);return b}
  // chunks, not a buffer sized from content-length: a host that adds Content-Encoding hands over more bytes than that
  const rd=r.body.getReader(),ch=[];let o=0;for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);o+=value.length;prog(f0+(f1-f0)*Math.min(1,o/n))}
@@ -441,7 +444,7 @@ cv.addEventListener('touchend',()=>pinch=null,{passive:true});
 /* ============ walking (first person, on the baked floor grid) ============ */
 let WG=null,walkOn=false,wh=0,wy=0;const wv=V3(0,0,0),wk={},wp={f:0,t:0},EYE_H=1.6,SPEED=1.45,STEP=.32;
 const padEl=$('#pad');
-async function loadWalk(){if(!MAN.walk)return;try{const r=await fetch(ESC+MAN.walk.file);if(r.ok)WG=Object.assign({g:new Uint8Array(await r.arrayBuffer())},MAN.walk)}catch(e){}}
+async function loadWalk(){if(!MAN.walk)return;try{WG=Object.assign({g:new Uint8Array(await fetchBin(ESC+MAN.walk.file,loadFrac,loadFrac))},MAN.walk)}catch(e){}}
 function floorAt(x,z){const i=Math.floor((x-WG.x0)/WG.cell),k=Math.floor((z-WG.z0)/WG.cell);if(i<0||k<0||i>=WG.nx||k>=WG.nz)return NaN;const q=WG.g[k*WG.nx+i];return q===255?NaN:WG.h0+q*WG.hs}
 function nearFloor(x,z,y){let best=null,bd=1e9;const c=WG.cell;
  for(let a=-14;a<=14;a++)for(let b=-14;b<=14;b++){const h=floorAt(x+a*c,z+b*c);if(isNaN(h))continue;const dy=(y-EYE_H-h)/c,d=a*a+b*b+dy*dy*.3;if(d<bd){bd=d;best=[x+a*c,h,z+b*c]}}return best}

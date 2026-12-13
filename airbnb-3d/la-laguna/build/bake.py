@@ -8,7 +8,7 @@ Run with the bpy venv (Blender 5.3 as a Python module):
   $PY -I build/bake.py --q preview --steps build,bake   # only some steps (uses cache)
 
 Steps: build (modules -> prepared .blend), bake (atlas EXR/NPY per mood), veg (vertex light),
-       export (geo.bin + geo.json), comp (webp atlases), pano (sky panoramas).
+       export (geo.bin + geo.b64.txt + geo.json), comp (webp atlases), pano (sky panoramas).
 Outputs go to ../escena/ ; the cache (blend, npy) to $CACHE (default /tmp/ll3d-cache).
 """
 import sys, os, json, math, time, argparse, importlib, struct
@@ -1018,10 +1018,13 @@ def export(moods, amb):
     raw = B.bytes()
     with open(os.path.join(OUT, 'geo.bin'), 'wb') as f:
         f.write(raw)
-    with open(os.path.join(OUT, 'geo.bin.gz'), 'wb') as f:       # what the page downloads (about half)
-        f.write(gzip.compress(raw, 9, mtime=0))
+    import base64
+    # what the page downloads: gzip (about half the size), as base64 text because the page host serves
+    # only web file types (.txt yes, .bin/.gz no); the viewer decodes *.txt binaries
+    with open(os.path.join(OUT, 'geo.b64.txt'), 'wb') as f:
+        f.write(base64.b64encode(gzip.compress(raw, 9, mtime=0)))
     glows = [dict(g, m=sorted(lamp_moods(g['m'], in_house_web(*g['p'])))) for g in lib.GLOWS]
-    man = dict(version=1, bin='geo.bin.gz', moods=moods, meshes=meshes, glows=glows, notes=lib.NOTES,
+    man = dict(version=1, bin='geo.b64.txt', moods=moods, meshes=meshes, glows=glows, notes=lib.NOTES,
                atlas_fmt=dict(v=2, K=LOG_K),
                atlases={a: dict(alb='%s-alb.webp' % a, irr={m: '%s-%s.webp' % (a, m) for m in moods}) for a in ATLASES},
                veg_tex=('hojas.webp' if os.path.exists(os.path.join(OUT, 'hojas.webp')) else None),
@@ -1100,8 +1103,10 @@ def walkgrid(cell=0.1, clear=0.22):
     # Blender Y -> web z = -Y : row k of the web grid is z = z0 + (k+.5)*cell with z0 = -y1
     g = v[::-1].copy()
     os.makedirs(OUT, exist_ok=True)
-    g.tofile(os.path.join(OUT, 'walk.bin'))
-    meta = dict(file='walk.bin', x0=round(x0, 4), z0=round(-(y0 + ny * cell), 4), cell=cell, nx=nx, nz=ny,
+    import base64
+    with open(os.path.join(OUT, 'walk.b64.txt'), 'wb') as f:     # base64: see export()
+        f.write(base64.b64encode(g.tobytes()))
+    meta = dict(file='walk.b64.txt', x0=round(x0, 4), z0=round(-(y0 + ny * cell), 4), cell=cell, nx=nx, nz=ny,
                 h0=WALK_H0, hs=WALK_HS)
     mp = os.path.join(OUT, 'geo.json')
     if os.path.exists(mp):
