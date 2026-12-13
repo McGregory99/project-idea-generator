@@ -266,6 +266,11 @@ const prog=(f,msg)=>{loadFrac=Math.max(loadFrac,f);lb.style.width=(loadFrac*100)
 async function fetchBin(url,f0,f1){const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);const n=+r.headers.get('content-length')||0;
  if(!r.body||!n){const b=await r.arrayBuffer();prog(f1);return b}
  const rd=r.body.getReader(),out=new Uint8Array(n);let o=0;for(;;){const{done,value}=await rd.read();if(done)break;out.set(value,o);o+=value.length;prog(f0+(f1-f0)*o/n)}return out.buffer}
+// geometry is served gzip-compressed; decompress in the browser (native stream, or pako where missing)
+async function gunzip(buf){const u=new Uint8Array(buf);if(u[0]!==0x1f||u[1]!==0x8b)return buf;
+ if(window.DecompressionStream){const s=new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'));return await new Response(s).arrayBuffer()}
+ await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako_inflate.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+ return window.pako.inflate(u).buffer}
 const TL=new THREE.TextureLoader();
 function loadTex(url,srgbLinear=true){return new Promise((res,rej)=>TL.load(url,t=>{t.anisotropy=AN;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;res(t)},undefined,()=>rej(new Error(url))))}
 const hexV=(h,s=1)=>{const c=new THREE.Color(h);return new THREE.Vector3(c.r,c.g,c.b).multiplyScalar(s)};  // sRGB triplet as-is (we work in display space)
@@ -506,7 +511,7 @@ async function start(){
  try{
   prog(.02,'Descargando el modelo');
   MAN=await (await fetch(ESC+'geo.json')).json();
-  BUF=await fetchBin(ESC+'geo.bin',.04,.45);
+  BUF=await gunzip(await fetchBin(ESC+(MAN.bin||'geo.bin'),.04,.45));
   build();await loadWalk();
   let saved=null;try{saved=localStorage.getItem('ll3d-t')}catch(e){}
   const th=document.documentElement.dataset.theme;const dark=th?th==='dark':matchMedia('(prefers-color-scheme: dark)').matches;

@@ -635,10 +635,14 @@ def export(moods, amb):
             meshes.append(dict(name='%s_%s' % (k, grp), kind=k, grp=grp, verts=int(len(first)),
                                pos=dict(off=B.add(pq[first]), min=mn, max=mx), idx=_idx(B, idx)))
     os.makedirs(OUT, exist_ok=True)
+    import gzip
+    raw = B.bytes()
     with open(os.path.join(OUT, 'geo.bin'), 'wb') as f:
-        f.write(B.bytes())
+        f.write(raw)
+    with open(os.path.join(OUT, 'geo.bin.gz'), 'wb') as f:       # what the page downloads (about half)
+        f.write(gzip.compress(raw, 9, mtime=0))
     glows = [dict(g, m=sorted(lamp_moods(g['m'], in_house_web(*g['p'])))) for g in lib.GLOWS]
-    man = dict(version=1, moods=moods, meshes=meshes, glows=glows, notes=lib.NOTES,
+    man = dict(version=1, bin='geo.bin.gz', moods=moods, meshes=meshes, glows=glows, notes=lib.NOTES,
                atlas_fmt=dict(v=2, K=LOG_K),
                atlases={a: dict(alb='%s-alb.webp' % a, irr={m: '%s-%s.webp' % (a, m) for m in moods}) for a in ATLASES},
                veg_tex=('hojas.webp' if os.path.exists(os.path.join(OUT, 'hojas.webp')) else None),
@@ -671,8 +675,9 @@ def walkgrid(cell=0.1, clear=0.22):
     if not xs:
         log('walk: no atlas meshes')
         return None
-    x0, x1 = max(min(xs), -40), min(max(xs), 40)
-    y0, y1 = max(min(ys), -50), min(max(ys), 50)
+    # walkable area: our plot and the street in front (web x -16..16, z -10..32 -> Blender Y = -z)
+    x0, x1 = max(min(xs), -16.0), min(max(xs), 16.0)
+    y0, y1 = max(min(ys), -32.0), min(max(ys), 10.0)
     nx, ny = int((x1 - x0) / cell) + 1, int((y1 - y0) / cell) + 1
 
     def show(pred):
@@ -859,10 +864,17 @@ def main():
     if 'build' in steps:
         build_scene(args.modules.split(','))
         prepare()
+        bpy.context.scene['ll_glows'] = json.dumps(lib.GLOWS)      # so later steps can run from the .blend
+        bpy.context.scene['ll_notes'] = json.dumps(lib.NOTES)
         bpy.ops.wm.save_as_mainfile(filepath=blend)
         log('saved', blend)
     else:
         bpy.ops.wm.open_mainfile(filepath=blend)
+        sc = bpy.context.scene
+        if 'll_glows' in sc and not lib.GLOWS:
+            lib.GLOWS[:] = json.loads(sc['ll_glows'])
+        if 'll_notes' in sc and not lib.NOTES:
+            lib.NOTES.update(json.loads(sc['ll_notes']))
     amb = importlib.import_module(AMB)
     if 'bake' in steps:
         bake_atlases(q, moods, amb)
