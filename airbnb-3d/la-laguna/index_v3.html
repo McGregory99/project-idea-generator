@@ -104,6 +104,7 @@ body.eye.walk #pad{display:block}
 #load small{font-size:13px;font-weight:600;color:#33404d}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 body.p-open #zones{opacity:0;pointer-events:none}
+body.eye.p-open #panel .media,body.eye.p-open #pd,body.eye.p-open #pa{display:none}
 @media(max-width:720px){
  header{flex-direction:column;align-items:stretch;gap:8px}
  .card{max-width:none;padding:10px 14px 11px}
@@ -120,8 +121,6 @@ body.p-open #zones{opacity:0;pointer-events:none}
  #hint{bottom:70px}
  body.p-open .tag:not(.on){opacity:0}
  body.p-open .tag:not(.on) *{pointer-events:none}
- body.eye.p-open #panel .media{display:none}
- body.eye.p-open #pd,body.eye.p-open #pa{display:none}
  #pad{width:120px;height:120px}#pad [data-d=f],#pad [data-d=b]{left:38px}#pad [data-d=l],#pad [data-d=r]{top:38px}#pad i{left:52px;top:52px}
 }
 @media(prefers-reduced-motion:reduce){#pad,#panel,.tag,.tag .p,.tag .s,#hint,#load,#zones,#tags{transition:none}}
@@ -189,9 +188,9 @@ const ZONES=[
  {id:'jardin',n:'Jardín',a:[-3.4,1,12.8],c:[-2.6,10,25.5],t:[-.6,.4,11.6],e:[3.5,1.6,15.3,-2,1.1,4.6],ph:['26','13'],d:'Césped privado con palmeras, cicas, un limonero y bancos de madera para estar al aire libre.',am:['Patio trasero','Vistas al jardín','Mobiliario exterior']},
  {id:'porche',n:'Porche comedor',a:[-1.95,1.9,3.8],c:[-.5,4.3,13.6],t:[-1.8,1.1,3.8],e:[2.2,1.65,4.7,-1.5,1.15,2.1],ph:['14','16','19','35','23'],d:'Porche cubierto con arcos, de uso del apartamento. Mesa de madera para comer fuera y toldos enrollables.',am:['Comedor al aire libre','Patio o balcón']},
  {id:'mimbre',n:'Rincón de mimbre',a:[2.2,1.7,.5],c:[12,6,8.4],t:[2,.9,.6],e:[3.2,1.6,4.6,1.8,.75,0],ph:['34','10','09'],d:'Butacas de mimbre con mesa de cristal en la esquina del porche, junto a la puerta.',am:['Mobiliario exterior']},
- {id:'salon',n:'Salón-cocina',in:1,a:[-1.6,1.5,-.6],c:[4.6,13.5,8.4],t:[-1.6,0,-.6],e:[-.45,1.75,1.2,-2.7,1.2,-2.5],ph:['15','21','27','28','31'],d:'Espacio abierto con cocina equipada, mesa de comedor, sofá y televisión.',am:['Cocina','Frigorífico y congelador','Microondas','Lavadora','Wifi','Televisión']},
- {id:'pasillo',n:'Pasillo',in:1,a:[-1.7,1.5,-4.25],c:[.6,13.5,.8],t:[-1.6,0,-4.4],e:[-1.9,1.7,-2.75,-1.6,1.25,-6.2],ph:['08','36'],d:'Pasillo con espejo de cuerpo entero que une el salón con el baño y el dormitorio.',am:[]},
- {id:'bano',n:'Baño',in:1,a:[-1,1.5,-5.65],c:[.9,13.5,-1.3],t:[-1,0,-5.6],e:[-1.25,1.75,-4.2,-1.2,.95,-6.2],ph:['06','05'],d:'Baño completo con columna de ducha.',am:['Agua caliente','Secador de pelo','Champú','Gel de ducha']},
+ {id:'salon',n:'Salón-cocina',in:1,a:[-1.6,1.5,-.6],c:[4.6,13.5,8.4],t:[-1.6,0,-.6],e:[-1.4,1.65,1.55,-2.4,1.15,-2.6],ph:['15','21','27','28','31'],d:'Espacio abierto con cocina equipada, mesa de comedor, sofá y televisión.',am:['Cocina','Frigorífico y congelador','Microondas','Lavadora','Wifi','Televisión']},
+ {id:'pasillo',n:'Pasillo',in:1,a:[-1.7,1.5,-4.25],c:[.6,13.5,.8],t:[-1.6,0,-4.4],e:[-.9,1.62,-3.9,-2.1,1.2,-4.95],ph:['08','36'],d:'Pasillo con espejo de cuerpo entero que une el salón con el baño y el dormitorio.',am:[]},
+ {id:'bano',n:'Baño',in:1,a:[-1,1.5,-5.65],c:[.9,13.5,-1.3],t:[-1,0,-5.6],e:[-1.2,1.65,-4.85,-1.6,1,-6.2],ph:['06','05'],d:'Baño completo con columna de ducha.',am:['Agua caliente','Secador de pelo','Champú','Gel de ducha']},
  {id:'dormitorio',n:'Dormitorio',in:1,a:[1.95,1.5,-3.9],c:[8.4,11.8,.6],t:[1.9,0,-4.2],e:[3.2,1.7,-1.95,1.4,.85,-6],ph:['04','24','29'],d:'Cama de matrimonio grande, armario de madera y persianas opacas.',am:['Cama de matrimonio grande','Ropa de cama','Persianas o cortinas opacas','Espacio para guardar la ropa']},
  {id:'interior',n:'Interior',a:[-.6,3.85,-2.4],c:[7,17.5,10.5],t:[0,0,-2.2]}
 ];
@@ -217,12 +216,13 @@ vec3 rrt(vec3 v){vec3 a=v*(v+.0245786)-.000090537;vec3 b=v*(.983729*v+.4329510)+
 vec3 aces(vec3 c,float ex){c*=ex/.6;c=mat3(vec3(.59719,.07600,.02840),vec3(.35458,.90834,.13383),vec3(.04823,.01566,.83777))*c;c=rrt(c);
  c=mat3(vec3(1.60475,-.10208,-.00327),vec3(-.53108,1.10813,-.07276),vec3(-.07367,-.00605,1.07602))*c;return clamp(c,0.,1.);}
 vec3 toSRGB(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
-vec3 grade(vec3 c,vec3 tint,float ex,float sat){c=aces(c*tint,ex);float y=dot(c,vec3(.2126,.7152,.0722));return toSRGB(clamp(y+(c-y)*sat,0.,1.));}`;
+uniform float fl;
+vec3 grade(vec3 c,vec3 tint,float ex,float sat){c=aces(c*tint,ex);c=c*(1.-fl)+fl;float y=dot(c,vec3(.2126,.7152,.0722));return toSRGB(clamp(y+(c-y)*sat,0.,1.));}`;
 const GL_FOG=`
 uniform vec3 fogC;uniform vec4 fogR;uniform vec2 cen;
 vec3 fogit(vec3 c,vec3 w,float d){float r=length(w.xz-cen);float f=max(smoothstep(fogR.x,fogR.y,d)*.65,smoothstep(fogR.z,fogR.w,r));return mix(c,fogC,f);}`;
 const U=()=>({fogC:{value:new THREE.Vector3(.8,.85,.9)},fogR:{value:new THREE.Vector4(60,400,120,260)},cen:{value:new THREE.Vector2(0,8)}});
-const FOG={fogC:null,fogR:null,cen:null};{const u=U();Object.assign(FOG,u)}  // shared uniform objects
+const FOG={fogC:null,fogR:null,cen:null,fl:{value:.008}};{const u=U();Object.assign(FOG,u)}  // shared uniform objects
 
 const atlasVS=`varying vec2 vUv;varying vec3 vW;varying float vD;
 void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 mv=viewMatrix*w;vD=-mv.z;gl_Position=projectionMatrix*mv;}`;
@@ -234,8 +234,8 @@ void main(){vec3 L=mix(dec(texture2D(iA,vUv).rgb,sA),dec(texture2D(iB,vUv).rgb,s
 function atlasMat(){return new THREE.ShaderMaterial({uniforms:{alb:{value:null},iA:{value:null},iB:{value:null},sA:{value:1},sB:{value:1},k:{value:0},op:{value:1},ex:{value:1},sat:{value:1},tint:{value:new THREE.Vector3(1,1,1)},LK:{value:512},LL:{value:Math.log2(513)},...FOG},vertexShader:atlasVS,fragmentShader:atlasFS})}
 
 const vegVS=`attribute vec3 alb;attribute vec3 i0;attribute vec3 i1;attribute vec3 i2;attribute float wind;attribute float tex;
-uniform vec3 w;uniform float time,windA;varying vec3 vA;varying vec3 vI;varying vec3 vW;varying float vD;varying vec2 vUv;varying float vTex;varying float vIn;
-void main(){vA=pow(alb,vec3(2.2));vI=8.*(w.x*i0*i0+w.y*i1*i1+w.z*i2*i2);vTex=tex;vUv=uv;
+uniform vec3 w;uniform float time,windA,irrK;varying vec3 vA;varying vec3 vI;varying vec3 vW;varying float vD;varying vec2 vUv;varying float vTex;varying float vIn;
+void main(){vA=pow(alb,vec3(2.2));vI=irrK>0.?8.*(w.x*(exp2(i0*log2(1.+irrK))-1.)+w.y*(exp2(i1*log2(1.+irrK))-1.)+w.z*(exp2(i2*log2(1.+irrK))-1.))/irrK:8.*(w.x*i0*i0+w.y*i1*i1+w.z*i2*i2);vTex=tex;vUv=uv;
  vec4 p=modelMatrix*vec4(position,1.);float s=wind*wind*windA;
  p.x+=s*(.05*sin(time*1.6+p.x*.8+p.z*.5)+.025*sin(time*3.7+p.y*2.1));p.z+=s*(.04*cos(time*1.3+p.z*.9)+.02*sin(time*4.1+p.x*1.7));p.y+=s*.015*sin(time*2.3+p.x);
  vW=p.xyz;vIn=step(-3.75,p.x)*step(p.x,3.75)*step(-6.55,p.z)*step(p.z,2.05)*step(p.y,3.)*(1.-step(.36,p.x)*step(-1.56,p.z));
@@ -247,14 +247,14 @@ void main(){vec3 a=vA;if(useMap>.5&&vTex>.5){vec4 t=texture2D(map,vUv);if(t.a<.4
 const glassVS=`varying vec3 vW;varying float vD;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 mv=viewMatrix*w;vD=-mv.z;gl_Position=projectionMatrix*mv;}`;
 const glassFS=`uniform sampler2D pA,pB;uniform float pk,op,yaw;uniform vec3 tint;uniform vec2 ex;uniform float sat;varying vec3 vW;varying float vD;${GL_FOG}
 vec2 eq(vec3 d){return vec2(atan(d.z,d.x)/6.2831853+.5+yaw,asin(clamp(d.y,-1.,1.))/3.1415926+.5);}
-void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));vec3 v=normalize(cameraPosition-vW);if(dot(n,v)<0.)n=-n;float f=pow(1.-max(dot(n,v),0.),4.);
+void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));vec3 v=normalize(cameraPosition-vW);if(dot(n,v)<0.)n=-n;float f=.04+.96*pow(1.-max(dot(n,v),0.),5.);
  vec3 r=reflect(-v,n);vec3 sky=mix(texture2D(pA,eq(r)).rgb,texture2D(pB,eq(r)).rgb,pk);
- float a=mix(.14,.75,f)*op;vec3 c=mix(vec3(.10,.13,.15),sky,.55+.45*f);gl_FragColor=vec4(fogit(c,vW,vD),a);}`;
+ float a=mix(.06,.5,f)*op;vec3 c=mix(vec3(.08,.10,.11),sky,f);gl_FragColor=vec4(fogit(c,vW,vD),a);}`;
 
 const skyVS=`varying vec3 vDir;void main(){vDir=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;vec4 p=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);gl_Position=p.xyww;}`;
 const skyFS=`uniform sampler2D pA,pB;uniform float pk,yaw,gain;uniform vec3 top,hor;uniform float has;varying vec3 vDir;
 vec2 eq(vec3 d){return vec2(atan(d.z,d.x)/6.2831853+.5+yaw,asin(clamp(d.y,-1.,1.))/3.1415926+.5);}
-void main(){vec3 d=normalize(vDir);vec3 g=mix(hor,top,smoothstep(-.02,.5,d.y));vec3 c=has>.5?mix(texture2D(pA,eq(d)).rgb,texture2D(pB,eq(d)).rgb,pk):g;gl_FragColor=vec4(min(c*gain,1.),1.);}`;
+void main(){vec3 d=normalize(vDir);vec3 g=mix(hor,top,smoothstep(-.02,.5,d.y));vec3 c=has>.5?mix(texture2D(pA,eq(d)).rgb,texture2D(pB,eq(d)).rgb,pk):g;vec3 q=c*gain;float m=max(q.r,max(q.g,q.b));gl_FragColor=vec4(m>1.?mix(q/m,vec3(1.),min((m-1.)*.6,1.)):q,1.);}`;
 
 const glowVS=`attribute vec3 color;attribute float size;attribute vec3 mask;uniform vec3 w;uniform float px,time;varying vec3 vC;varying float vA;
 void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;float a=dot(mask,w);vA=a*(.88+.12*sin(time*2.+position.x*5.+position.z*3.));vC=color;gl_PointSize=a<.01?0.:size*px/max(-mv.z,.2);}`;
@@ -292,13 +292,13 @@ function build(){
    g.setAttribute('alb',new THREE.InterleavedBufferAttribute(ib,3,at.alb3,true));MAN.moods.forEach((md,i)=>g.setAttribute('i'+i,new THREE.InterleavedBufferAttribute(ib,3,at['irr3_'+md],true)));
    g.setAttribute('wind',new THREE.InterleavedBufferAttribute(ib,1,at.wind,true));g.setAttribute('tex',new THREE.InterleavedBufferAttribute(ib,1,at.tex,true));
    if(m.uv)g.setAttribute('uv',new THREE.BufferAttribute(new Uint16Array(BUF,m.uv.off,m.verts*2),2,true));
-   vegMat=vegMat||new THREE.ShaderMaterial({uniforms:{w:{value:new THREE.Vector3(1,0,0)},time:{value:0},windA:{value:reduce?0:1},map:{value:null},useMap:{value:0},tint:{value:new THREE.Vector3(1,1,1)},ex:{value:new THREE.Vector2(1,1)},sat:{value:1},op:{value:1},...FOG},vertexShader:vegVS,fragmentShader:vegFS,side:THREE.DoubleSide});
+   vegMat=vegMat||new THREE.ShaderMaterial({uniforms:{w:{value:new THREE.Vector3(1,0,0)},time:{value:0},windA:{value:reduce?0:1},map:{value:null},useMap:{value:0},tint:{value:new THREE.Vector3(1,1,1)},ex:{value:new THREE.Vector2(1,1)},sat:{value:1},op:{value:1},irrK:{value:m.col.irr_k||0},...FOG},vertexShader:vegVS,fragmentShader:vegFS,side:THREE.DoubleSide});
    // roof/ceiling parts lit per vertex: own material (own opacity) sharing every other uniform
    const vm=(m.grp&&m.grp!=='base')?new THREE.ShaderMaterial({uniforms:{...vegMat.uniforms,op:{value:1}},vertexShader:vegVS,fragmentShader:vegFS,side:THREE.DoubleSide}):vegMat;
    o=new THREE.Mesh(g,vm);if(m.grp==='roof')meshes.roof.push(o);if(m.grp==='ceil')meshes.ceil.push(o)}
   else if(m.kind==='glass'){glassMat=glassMat||new THREE.ShaderMaterial({uniforms:{pA:{value:null},pB:{value:null},pk:{value:0},op:{value:1},yaw:{value:0},tint:{value:new THREE.Vector3(1,1,1)},ex:{value:new THREE.Vector2(1,1)},sat:{value:1},...FOG},vertexShader:glassVS,fragmentShader:glassFS,transparent:true,depthWrite:false,side:THREE.DoubleSide,extensions:{derivatives:true}});
    o=new THREE.Mesh(g,glassMat);o.renderOrder=2;meshes.glass.push(o);if(m.grp!=='base')meshes.roof.push(o)}
-  else if(m.kind==='cap'){o=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Vector3(.30,.27,.25)}},vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.);}'}));o.visible=false;meshes.caps.push(o)}
+  else if(m.kind==='cap'){o=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Vector3(.78,.76,.72)}},vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.);}'}));o.visible=false;meshes.caps.push(o)}
   if(!o)continue;placeQ(o,m);o.name=m.name;o.frustumCulled=true;g.computeBoundingSphere();scene.add(o)}
  // glows
  if(MAN.glows&&MAN.glows.length){const n=MAN.glows.length,P=new Float32Array(n*3),C=new Float32Array(n*3),S=new Float32Array(n),K=new Float32Array(n*3);
@@ -337,6 +337,9 @@ function applyMood(){const a=mFrom,b=mood,e=ease(mT),La=lookOf(a),Lb=lookOf(b),t
  if(glowMat)glowMat.uniforms.w.value.copy(w);
  const fa=hexV(La.fog),fb=hexV(Lb.fog);FOG.fogC.value.copy(fa.lerp(fb,e));const h0=La.haze,h1=Lb.haze;FOG.fogR.value.set(80,600,h0[0]+(h1[0]-h0[0])*e,h0[1]+(h1[1]-h0[1])*e);
  for(const m of [skyMat,glassMat]){if(!m)continue;const u=m.uniforms;u.pA.value=(ta&&ta.pano)||(tb&&tb.pano)||null;u.pB.value=(tb&&tb.pano)||u.pA.value;u.pk.value=e;if(u.has)u.has.value=u.pA.value?1:0;if(m===skyMat){u.hor.value.copy(FOG.fogC.value);u.top.value.copy(hexV(({dia:'#5d8fc9',tarde:'#3d4f86',noche:'#060b18'})[b]))}}
+ const CAP={dia:[1,1,1],tarde:[.77,.74,.7],noche:[.22,.22,.24]},ca=CAP[a]||CAP.dia,cb=CAP[b]||CAP.dia;
+ for(const o of meshes.caps)o.material.uniforms.c.value.set(...[.78,.76,.72].map((x,i)=>x*(ca[i]+(cb[i]-ca[i])*e)));
+ const FLR={dia:.008,tarde:.006,noche:.002};FOG.fl.value=(FLR[a]??.008)+((FLR[b]??.008)-(FLR[a]??.008))*e;
  document.body.style.background=Lb.fog}
 async function setMood(k,instant){if(!MOODS.includes(k))k='dia';if(k===mood&&mT>=1&&!instant)return;
  const btn=$('#t-'+k);document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===k));try{localStorage.setItem('ll3d-t',k)}catch(e){}
@@ -348,18 +351,22 @@ document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',(
 let eyeW=0,evEye=0,evEyeT=0,meterN=0;const MW=40,MH=24,mrt=new THREE.WebGLRenderTarget(MW,MH),mpx=new Uint8Array(MW*MH*4);
 const inHouse=p=>p.x>-3.75&&p.x<3.75&&p.z>-6.55&&p.z<2.05&&p.y<3&&!(p.x>.36&&p.z>-1.56);   // minus the open east porch
 function evRange(){return[Math.min(EVB.ext,EVB.int)-1.5,Math.max(EVB.ext,EVB.int)+2.5]}
-function eyeExposureGuess(){evEye=evEyeT=inHouse(cam.position)?EVB.int:EVB.ext+1}
+function eyeExposureGuess(){evEye=evEyeT=inHouse(cam.position)?EVB.int:EVB.ext+1;
+ const w0=eyeW;eyeW=1;for(let i=0;i<4;i++){expo(0);meter();evEye=evEyeT}eyeW=w0;expo(0)}   // converge now: no visible pumping
 function meter(){ren.setRenderTarget(mrt);ren.render(scene,cam);ren.setRenderTarget(null);ren.readRenderTargetPixels(mrt,0,0,MW,MH,mpx);
  let s=0,ws=0;for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=(y*MW+x)*4,r=mpx[i]/255,g=mpx[i+1]/255,b=mpx[i+2]/255;
   const l=Math.max(.2126*r*r+.7152*g*g+.0722*b*b,.002),dx=(x+.5)/MW-.5,dy=(y+.5)/MH-.5,w=Math.max(.15,1-Math.hypot(dx*1.3,dy*1.6)*1.5);s+=w*Math.log2(l);ws+=w}
- const err=Math.log2(.21)-s/ws,[lo,hi]=evRange();evEyeT=Math.max(lo,Math.min(hi,evEyeT+err*.55))}
+ const p=cam.position,cov=!inHouse(p)&&p.y<3.2&&Math.abs(p.x)<3.95&&p.z>-1.55&&p.z<5.55;
+ const err=Math.log2(cov?.3:.21)-s/ws,[lo,hi]=evRange();
+ const k=inHouse(p)?'int':'ext',r=EVB[k]+(evEye-EVB[k])*eyeW;     // exposure this frame was actually drawn at
+ evEyeT=Math.max(lo,Math.min(hi,evEyeT+(r+err-evEyeT)*.55))}
 function expo(dt){const tgt=eye&&!fly?1:0;eyeW=dt?eyeW+(tgt-eyeW)*(reduce?1:1-Math.exp(-dt*3)):eyeW;
  if(eye&&!fly&&dt&&(meterN+=dt)>.12){meterN=0;meter()}     // ~8 meterings a second whatever the frame rate
  if(dt)evEye+=(evEyeT-evEye)*(reduce?1:1-Math.exp(-dt*2.2));
  const ev={ext:EVB.ext+(evEye-EVB.ext)*eyeW,int:EVB.int+(evEye-EVB.int)*eyeW};
  for(const o of meshes.atlas)o.material.uniforms.ex.value=2**ev[o.material.userData.atlas];
  if(vegMat)vegMat.uniforms.ex.value.set(2**ev.ext,2**ev.int);
- if(skyMat)skyMat.uniforms.gain.value=Math.max(1,Math.min(2.5,2**((ev.ext-EVB.ext)*.45)))}
+ if(skyMat)skyMat.uniforms.gain.value=Math.min(2.5,2**(Math.max(0,ev.ext-EVB.ext-1.2)*.45))}
 
 /* ============ roof (cutaway) ============ */
 let roofT=0,roofTo=0;const rb=$('#roof');
@@ -453,9 +460,9 @@ for(const x of[-6.8,6.8])for(const z of[-7.2,22])for(const y of[0,2.6])FIT.push(
 let HT=V3(0,.4,8),HP=V3(20,20,30),atHome=false,fovTo=35;
 const baseFov=()=>innerWidth<720?46:35;
 function fitHome(){const Wd=innerWidth,H=innerHeight,mob=Wd<720;
- const dir=(Wd/H<.9?V3(.34,.66,.67):V3(.62,.5,.6)).normalize();
+ const dir=(Wd/H<.9?V3(.34,.66,.67):V3(.34,.56,.76)).normalize();
  const hb=$('header').getBoundingClientRect().bottom;
- const top=mob?hb+8:Math.min(110,hb),bot=mob?74:84,yt=1-2*top/H,yb=-1+2*bot/H,xm=mob?.98:.9,cy=(yt+yb)/2;
+ const top=mob?hb+8:Math.min(H*.3,hb+34),bot=mob?74:84,yt=1-2*top/H,yb=-1+2*bot/H,xm=mob?.98:.9,cy=(yt+yb)/2;
  fc.fov=baseFov();fc.aspect=Wd/H;fc.near=.1;fc.far=900;fc.updateProjectionMatrix();
  const t=V3(0,.4,7),right=V3(dir.z,0,-dir.x).normalize(),fwd=V3(-dir.x,0,-dir.z).normalize(),th=Math.tan(fc.fov*PI/360),sp=Math.max(.2,dir.y);let d=50;
  const place=dd=>{fc.position.copy(t).addScaledVector(dir,dd);fc.lookAt(t);fc.updateMatrixWorld()};
@@ -473,12 +480,12 @@ $('#home').addEventListener('click',goHome);
 function act(){lastAct=performance.now();ctl.autoRotate=false;hideHint()}
 for(const ev of['pointerdown','wheel','touchstart'])cv.addEventListener(ev,()=>{act();if(fly&&!fly.done)fly=null;intro=false;atHome=false},{passive:true});
 ctl.addEventListener('change',()=>{if(eye)return;const t=ctl.target;t.x=Math.max(-14,Math.min(14,t.x));t.z=Math.max(-12,Math.min(30,t.z));t.y=Math.max(0,Math.min(4,t.y));if(cam.position.y<.6)cam.position.y=.6});
-const hint=$('#hint');let hintOn=false;function hideHint(){if(hintOn){hint.style.opacity=0;hintOn=false}}
+const hint=$('#hint');let hintOn=false;hint.textContent=matchMedia('(pointer:coarse)').matches?'Arrastra para girar · pellizca para acercar':'Arrastra para girar · usa la rueda para acercar';function hideHint(){if(hintOn){hint.style.opacity=0;hintOn=false}}
 function size(){const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;if(!eye&&!fly){cam.fov=baseFov();fovTo=cam.fov}cam.updateProjectionMatrix();fitHome();if(atHome&&!fly){cam.position.copy(HP);ctl.target.copy(HT)}if(glowMat)glowMat.uniforms.px.value=h*ren.getPixelRatio()/(2*Math.tan(cam.fov*PI/360))}
 addEventListener('resize',size);
 let offX=0,offY=0;
 function viewOffset(dt){const Wd=innerWidth,H=innerHeight;let tx=0,ty=0;
- if(P.classList.contains('open')){if(Wd>=720)tx=(P.offsetWidth+16)/2;else{const top=$('header').getBoundingClientRect().bottom;ty=Math.max(0,(P.offsetHeight-top)/2)}}
+ if(P.classList.contains('open')){if(Wd>=720)tx=eye?0:(P.offsetWidth+16)/2;else{const top=$('header').getBoundingClientRect().bottom;ty=Math.max(0,(P.offsetHeight-top)/2)}}
  const k=reduce?1:1-Math.exp(-dt*5);offX+=(tx-offX)*k;offY+=(ty-offY)*k;
  if(tx===0&&ty===0&&Math.abs(offX)<.5&&Math.abs(offY)<.5){offX=offY=0;if(cam.view&&cam.view.enabled)cam.clearViewOffset()}else cam.setViewOffset(Wd,H,offX,offY,Wd,H)}
 
@@ -487,7 +494,10 @@ const clock=new THREE.Clock(),v=V3(0,0,0);let first=true,running=false;
 const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
 const vis=[],placed=[];
 document.fonts&&document.fonts.ready.then(()=>{for(const z of ZONES)z.w=0});
-function labels(){const Wd=innerWidth,H=innerHeight;vis.length=0;placed.length=0;
+let uiR=[],uiT=0;
+function uiRects(){const now=performance.now();if(now-uiT<400)return uiR;uiT=now;uiR=[];
+ for(const el of document.querySelectorAll('header .card, header .seg, header .btn, #zones'+(P.classList.contains('open')?', #panel':''))){const r=el.getBoundingClientRect();if(r.width&&r.height&&getComputedStyle(el).opacity>.1)uiR.push([r.left-6,r.top-6,r.right+6,r.bottom+6,null])}return uiR}
+function labels(){const Wd=innerWidth,H=innerHeight;vis.length=0;placed.length=0;if(!intro&&!eye)placed.push(...uiRects());
  for(const z of ZONES){let show=!intro&&!eye&&(z.in?roofT>.9:z.id==='interior'?roofT<.1:true);if(show){v.copy(z.v);v.project(cam);show=v.z<1&&Math.abs(v.x)<1.04&&Math.abs(v.y)<1.04}
   z.el.classList.toggle('off',!show);if(!show){z.lk=-1;continue}
   const x=(v.x*.5+.5)*Wd,y=(-v.y*.5+.5)*H;z.px=x;z.py=y;z.dz=v.z;vis.push(z);
@@ -496,8 +506,9 @@ function labels(){const Wd=innerWidth,H=innerHeight;vis.length=0;placed.length=0
  for(const z of vis)placed.push([z.px-7,z.py-7,z.px+7,z.py+7,z]);
  for(const z of vis){if(!z.w)z.w=z.el.querySelector('.p').offsetWidth||96;const hw=z.w/2+5;let k=-1;
   const tryL=l=>{const r=[z.px-hw,z.py-25-l-36,z.px+hw,z.py-25-l+3];for(const q of placed)if(q[4]!==z&&r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1])return false;placed.push(r);return true};
-  for(const l of z.lk>0?[z.lk,0,34,68]:[0,34,68])if(tryL(l)){k=l;break}
-  const mini=k<0&&z!==cur;if(k<0)k=0;z.lk=mini?-1:k;
+  for(const l of z.lk>0||z.lk<-1?[z.lk,0,34,68,-60]:[0,34,68,-60])if(tryL(l)){k=l;break}
+  if(k>=0)placed.push([z.px-3,z.py-25-k,z.px+3,z.py-5,z]);
+  const mini=k===-1&&z!==cur;if(k===-1)k=0;z.lk=mini?-1:k;
   if(z.k!==k){z.el.style.setProperty('--k',k);z.k=k}if(z.mini!==mini){z.el.classList.toggle('mini',mini);z.mini=mini}}}
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.1),t=clock.elapsedTime,now=performance.now();
  if(fly){const k=Math.min(1,(now-fly.s)/fly.d),e=ease(k);cam.position.lerpVectors(fly.p0,fly.p,e);ctl.target.lerpVectors(fly.t0,fly.t,e);cam.fov=fly.f0+(fovTo-fly.f0)*e;cam.updateProjectionMatrix();if(k>=1){atHome=fly.home;const d=fly.done;fly=null;intro=false;if(d)d()}}

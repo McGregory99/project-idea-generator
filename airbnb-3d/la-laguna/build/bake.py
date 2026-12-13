@@ -37,7 +37,7 @@ Q = {
                 pano=(2048, 1024), spp_p=64),
     # final: ~2 h on 4 CPU cores. Interior at 3072/1536 (its texel density is higher per pixel already)
     'final': dict(res_a={'ext': 4096, 'int': 3072}, res_l={'ext': 2048, 'int': 1536}, spp_a=8,
-                  spp_l={'ext': 64, 'int': 128}, spp_v=48, margin=16,
+                  spp_l={'ext': 64, 'int': 128}, spp_v=96, margin=16,
                   pano=(4096, 2048), spp_p=256),
 }
 
@@ -612,6 +612,103 @@ def _resize(a, n):
 
 
 GRPS = ('base', 'roof', 'ceil')
+VEG_K = 2048     # per-vertex light: log curve, ~3-4% steps from 0.01 to 8
+
+
+def _poly_components(me):
+    """Connected-piece id per polygon (pieces joined by shared vertices)."""
+    nv = len(me.vertices)
+    ev = np.empty(len(me.edges) * 2, np.int64)
+    me.edges.foreach_get('vertices', ev)
+    ev = ev.reshape(-1, 2)
+    lab = np.arange(nv)
+    while len(ev):
+        old = lab.copy()
+        m = np.minimum(lab[ev[:, 0]], lab[ev[:, 1]])
+        np.minimum.at(lab, ev[:, 0], m)
+        np.minimum.at(lab, ev[:, 1], m)
+        lab = lab[lab]
+        if np.array_equal(lab, old):
+            break
+    ls = np.empty(len(me.polygons), np.int64)
+    me.polygons.foreach_get('loop_start', ls)
+    lv = np.empty(len(me.loops), np.int64)
+    me.loops.foreach_get('vertex_index', lv)
+    _, comp = np.unique(lab[lv[ls]], return_inverse=True)
+    return comp.astype(np.int32)
+
+
+def in_house_np(p):
+    """in_house_web on an (n,3) array of Blender coordinates."""
+    x, z, y = p[:, 0], -p[:, 1], p[:, 2]
+    return (x > -3.75) & (x < 3.75) & (z > -6.55) & (z < 2.05) & (y < 3.2) & ~((x > 0.36) & (z > -1.56))
+
+
+def _smooth_islands(me, name, co0, h=0.06):
+    """Per-corner light of small pieces (isl >= 0) is one noisy sample per corner, and corners buried in
+    frames bake 0. Fill zero corners with their piece's mean, then average the light in world space
+    (3x3x3 cells of h, same dominant normal, same side of the house shell) so neighbouring slats agree."""
+    ia = me.attributes.get('isl')
+    if ia is None:
+        return
+    npoly, nl = len(me.polygons), len(me.loops)
+    isl = np.empty(npoly, np.int32)
+    ia.data.foreach_get('value', isl)
+    if isl.max() < 0:
+        return
+    ls = np.empty(npoly, np.int64)
+    lt = np.empty(npoly, np.int64)
+    me.polygons.foreach_get('loop_start', ls)
+    me.polygons.foreach_get('loop_total', lt)
+    pi = np.empty(nl, np.int64)
+    order = np.repeat(ls - np.concatenate([[0], np.cumsum(lt)[:-1]]), lt) + np.arange(nl)
+    pi[order] = np.repeat(np.arange(npoly), lt)
+    fn = np.empty(npoly * 3, np.float32)
+    me.polygons.foreach_get('normal', fn)
+    fn = fn.reshape(-1, 3)
+    lv = np.empty(nl, np.int64)
+    me.loops.foreach_get('vertex_index', lv)
+    a = me.color_attributes[name]
+    col = np.empty(nl * 4, np.float32)
+    a.data.foreach_get('color', col)
+    col = col.reshape(-1, 4)
+    il = isl[pi]
+    m = il >= 0
+    c = col[m, :3].astype(np.float64)
+    ii = il[m]
+    nz = c.sum(1) > 1e-4
+    k = int(ii.max()) + 1
+    cnt = np.bincount(ii[nz], minlength=k).astype(np.float64)
+    mean = np.stack([np.bincount(ii[nz], c[nz, ch], k) for ch in range(3)], 1) / np.maximum(cnt, 1)[:, None]
+    zf = ~nz & (cnt[ii] > 0)
+    c[zf] = mean[ii[zf]]
+    nz = c.sum(1) > 1e-4
+    p = co0[lv[m]]
+    n = fn[pi[m]]
+    ax = np.abs(n).argmax(1)
+    nb = ax * 2 + (n[np.arange(len(n)), ax] > 0)
+    ins = in_house_np(p).astype(np.int64)
+    g = np.floor(p / h).astype(np.int64)
+    g -= g.min(0) - 1
+    D = g.max(0) + 2
+    key = ((g[:, 0] * D[1] + g[:, 1]) * D[2] + g[:, 2]) * 12 + nb * 2 + ins
+    uk, inv = np.unique(key[nz], return_inverse=True)
+    S = np.zeros((len(uk), 4))
+    np.add.at(S, inv, np.concatenate([c[nz], np.ones((int(nz.sum()), 1))], 1))
+    acc = np.zeros((len(key), 4))
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                kk = key + ((dx * D[1] + dy) * D[2] + dz) * 12
+                pos = np.minimum(np.searchsorted(uk, kk), len(uk) - 1)
+                ok = uk[pos] == kk
+                acc[ok] += S[pos[ok]]
+    has = acc[:, 3] > 0
+    c[has] = acc[has, :3] / acc[has, 3:]
+    out = col.copy()
+    out[m, :3] = c
+    a.data.foreach_set('color', out.ravel())
+    log('veg light clean-up %s: %d corners in %d pieces, %d zero-filled' % (name, int(m.sum()), k, int(zf.sum())))
 
 
 def bake_veg(q, moods, amb):
@@ -630,6 +727,18 @@ def bake_veg(q, moods, amb):
             g = me.attributes.new('grp_i', 'INT', 'FACE')
             g.data.foreach_set('value', [GRPS.index(o.get('grp', 'base')) if o.get('grp', 'base') in GRPS else 0]
                                * len(me.polygons))
+    # small per-vertex parts (slats, chair rails...): one island id per connected piece, for light clean-up
+    isl_off = 0
+    for o in veg:
+        me = o.data
+        if me.attributes.get('isl') is not None:
+            continue
+        ids = np.full(len(me.polygons), -1, np.int32)
+        if o.name.startswith('vtx_') and len(me.polygons):
+            ids = _poly_components(me) + isl_off
+            isl_off = int(ids.max()) + 1
+        a = me.attributes.new('isl', 'INT', 'FACE')
+        a.data.foreach_set('value', ids)
     j = lib.join(veg)
     j.name = 'VEG'
     lib.tag(j, 'veg')
@@ -689,6 +798,7 @@ def bake_veg(q, moods, amb):
         set_visibility_for_bake(mood)
         amb.setup(mood)
         bake_to('irr_' + mood, 'DIFFUSE', {'DIRECT', 'INDIRECT'}, q['spp_v'])
+        _smooth_islands(me, 'irr_' + mood, co0)
     me.vertices.foreach_set('co', co0.astype(np.float32).ravel())
     me.update()
 
@@ -802,7 +912,8 @@ def export(moods, amb):
         irr8 = []
         for mood in moods:
             irr = np.clip(corner('irr_' + mood), 0, None)
-            irr8.append(np.round(np.clip(np.sqrt(irr / 8.0), 0, 1) * 255).astype(np.uint8))
+            irr8.append(np.round(np.log2(1 + np.clip(irr / 8.0, 0, 1) * VEG_K) / np.log2(1 + VEG_K) * 255)
+                        .astype(np.uint8))
         wind8 = np.round(np.clip(point_attr('wind'), 0, 1) * 255).astype(np.uint8)[:, None]
         tex8 = np.round(np.clip(point_attr('tex'), 0, 1) * 255).astype(np.uint8)[:, None]
         uvq = np.zeros((nl, 2), np.uint16)
@@ -836,7 +947,8 @@ def export(moods, amb):
             meshes.append(dict(name='veg' if g == 0 else 'veg_' + gname, kind='veg', grp=gname, verts=int(len(first)),
                                pos=dict(off=B.add(pq[first]), min=mn, max=mx),
                                col=dict(off=B.add(rgb[first]), stride=int(rgb.shape[1]), layout=layout,
-                                        enc='alb: sRGB u8; irr = 8*(v/255)^2 linear; wind,tex: v/255'),
+                                        enc='alb: sRGB u8; irr = 8*(2^(v/255*log2(1+K))-1)/K linear; wind,tex: v/255',
+                                        irr_k=VEG_K),
                                uv=dict(off=B.add(uvq[first])), idx=_idx(B, idx)))
     tex = os.path.join(HERE, 'tex', 'hojas.png')
     if os.path.exists(tex):
