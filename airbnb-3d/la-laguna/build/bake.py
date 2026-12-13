@@ -28,6 +28,8 @@ ATLASES = ('ext', 'int')
 AUTO_EXP = [a for a in os.environ.get('AUTO_EXP', 'int').split(',') if a]   # atlases with auto exposure
 KEY = {'ext': float(os.environ.get('KEY_EXT', 0.55)), 'int': float(os.environ.get('KEY_INT', 0.55))}
 AUTO_P = float(os.environ.get('AUTO_P', 90))     # this percentile of lit-surface luminance is exposed to KEY
+GLS_K = float(os.environ.get('GLOSSY_K', '1.5'))   # baked sky/lamp sheen (Cycles bakes it along the normal: boost)
+WB_K = {'int': {'dia': 0.8, 'tarde': 0.5, 'noche': 0.5}}   # camera white balance strength per atlas/mood
 LOG_K = 512.0                                     # light map log curve: 9 stops, 2.4% steps
 
 Q = {
@@ -37,7 +39,7 @@ Q = {
                 pano=(2048, 1024), spp_p=64),
     # final: ~2 h on 4 CPU cores. Interior at 3072/1536 (its texel density is higher per pixel already)
     'final': dict(res_a={'ext': 4096, 'int': 3072}, res_l={'ext': 2048, 'int': 1536}, spp_a=8,
-                  spp_l={'ext': 64, 'int': 128}, spp_v=96, margin=16,
+                  spp_l={'ext': 64, 'int': 128}, spp_v=128, margin=16,
                   pano=(4096, 2048), spp_p=256),
 }
 
@@ -590,6 +592,12 @@ def bake_atlases(q, moods, amb):
             irr_d = denoise(irr, nrm, np.clip(alb_l, 0.02, 1.0))
             log('  denoise %.1fs' % (time.time() - t))
             np.save(os.path.join(CACHE, 'irr_%s_%s.npy' % (atlas, mood)), irr_d.astype(np.float16))
+            if GLS_K > 0:
+                img = new_img('gls_%s_%s' % (atlas, mood), _per(q['res_l'], atlas))
+                run_bake(objs, 'GLOSSY', img, max(16, q['spp_l'][atlas] // 2), q['margin'] // 2 + 2,
+                         passes={'DIRECT', 'INDIRECT', 'COLOR'})
+                gls = denoise(img2np(img), nrm, None)
+                np.save(os.path.join(CACHE, 'gls_%s_%s.npy' % (atlas, mood)), gls.astype(np.float16))
             if any(mood in lamp_moods(m.get('emit_moods', '') or '', m.get('atlas') == 'int') for o in objs for m in o.data.materials if m):
                 img = new_img('emi_%s_%s' % (atlas, mood), _per(q['res_a'], atlas))
                 run_bake(objs, 'EMIT', img, q['spp_a'], q['margin'])
@@ -739,6 +747,19 @@ def bake_veg(q, moods, amb):
             isl_off = int(ids.max()) + 1
         a = me.attributes.new('isl', 'INT', 'FACE')
         a.data.foreach_set('value', ids)
+        # interior or exterior exposure by material (by position only for plants), not by a box around the house
+        mi = np.empty(len(me.polygons), np.int32)
+        me.polygons.foreach_get('material_index', mi)
+        at = [((s.material.get('atlas') if s.material else None) or '') for s in o.material_slots] or ['']
+        cen = np.empty(len(me.polygons) * 3, np.float32)
+        me.polygons.foreach_get('center', cen)
+        cen = cen.reshape(-1, 3) @ np.array(o.matrix_world)[:3, :3].T + np.array(o.matrix_world)[:3, 3]
+        pos_in = in_house_np(cen.astype(np.float64)) if len(cen) else np.zeros(0, bool)
+        inn = np.array([1.0 if at[min(i, len(at) - 1)] == 'int' else 0.0 if at[min(i, len(at) - 1)] == 'ext' else -1.0
+                        for i in mi], np.float32) if len(mi) else np.zeros(0, np.float32)
+        inn = np.where(inn < 0, pos_in.astype(np.float32), inn)
+        a = me.attributes.new('inn', 'FLOAT', 'FACE')
+        a.data.foreach_set('value', inn)
     j = lib.join(veg)
     j.name = 'VEG'
     lib.tag(j, 'veg')
@@ -799,6 +820,9 @@ def bake_veg(q, moods, amb):
         amb.setup(mood)
         bake_to('irr_' + mood, 'DIFFUSE', {'DIRECT', 'INDIRECT'}, q['spp_v'])
         _smooth_islands(me, 'irr_' + mood, co0)
+        if GLS_K > 0:
+            bake_to('gls_' + mood, 'GLOSSY', {'DIRECT', 'INDIRECT', 'COLOR'}, q['spp_v'])
+            _smooth_islands(me, 'gls_' + mood, co0)
     me.vertices.foreach_set('co', co0.astype(np.float32).ravel())
     me.update()
 
@@ -906,23 +930,35 @@ def export(moods, amb):
                 return v[lv]
             if a.domain == 'CORNER':
                 return v
+            if a.domain == 'FACE':
+                ls = np.empty(len(me.polygons), np.int64)
+                lt = np.empty(len(me.polygons), np.int64)
+                me.polygons.foreach_get('loop_start', ls)
+                me.polygons.foreach_get('loop_total', lt)
+                pl = np.empty(nl, np.int64)
+                pl[np.repeat(ls - np.concatenate([[0], np.cumsum(lt)[:-1]]), lt) + np.arange(nl)] = \
+                    np.repeat(np.arange(len(me.polygons)), lt)
+                return v[pl]
             return np.zeros(nl, np.float32)
         alb = np.clip(corner('alb'), 0, 1)
         alb8 = np.round(np.power(alb, 1 / 2.2) * 255).astype(np.uint8)
         irr8 = []
         for mood in moods:
             irr = np.clip(corner('irr_' + mood), 0, None)
+            if GLS_K > 0 and me.color_attributes.get('gls_' + mood) is not None:
+                irr = irr + GLS_K * np.clip(corner('gls_' + mood), 0, None) / np.maximum(alb, 0.04)
             irr8.append(np.round(np.log2(1 + np.clip(irr / 8.0, 0, 1) * VEG_K) / np.log2(1 + VEG_K) * 255)
                         .astype(np.uint8))
         wind8 = np.round(np.clip(point_attr('wind'), 0, 1) * 255).astype(np.uint8)[:, None]
         tex8 = np.round(np.clip(point_attr('tex'), 0, 1) * 255).astype(np.uint8)[:, None]
+        inn8 = np.round(np.clip(point_attr('inn'), 0, 1) * 255).astype(np.uint8)[:, None]
         uvq = np.zeros((nl, 2), np.uint16)
         if me.uv_layers.get('UVMap'):
             uv = np.empty(nl * 2, np.float32)
             me.uv_layers['UVMap'].data.foreach_get('uv', uv)
             uvq = np.round(np.clip(uv.reshape(-1, 2), 0, 1) * 65535).astype(np.uint16)
-        rgb = np.concatenate([alb8] + irr8 + [wind8, tex8], 1)   # 3 + 3*moods + 2 bytes
-        layout = ['alb3'] + ['irr3_' + x for x in moods] + ['wind', 'tex']
+        rgb = np.concatenate([alb8] + irr8 + [wind8, tex8, inn8], 1)   # 3 + 3*moods + 3 bytes
+        layout = ['alb3'] + ['irr3_' + x for x in moods] + ['wind', 'tex', 'inn']
         pad = (-rgb.shape[1]) % 4
         if pad:
             rgb = np.concatenate([rgb, np.zeros((nl, pad), np.uint8)], 1)
@@ -1113,7 +1149,7 @@ def composite(moods, amb, q):
     from PIL import Image
     os.makedirs(OUT, exist_ok=True)
     look = getattr(amb, 'LOOK', {})
-    used, scales = {}, {}
+    used, scales, wbs = {}, {}, {}
     wq = q.get('webp', 86)
 
     def save(arr8, name):
@@ -1135,6 +1171,9 @@ def composite(moods, amb, q):
             nl = irr.shape[0]
             alb_l = _resize(alb, nl)
             valid = _resize(valid_a[..., None].astype(np.float32), nl)[..., 0] > 0.25
+            pg = os.path.join(CACHE, 'gls_%s_%s.npy' % (atlas, mood))
+            if GLS_K > 0 and os.path.exists(pg):
+                irr = irr + GLS_K * np.clip(np.load(pg).astype(np.float32), 0, None) / np.maximum(alb_l, 0.04)
             pe = os.path.join(CACHE, 'emi_%s_%s.npy' % (atlas, mood))
             emis = np.zeros(irr.shape[:2], bool)
             if os.path.exists(pe):
@@ -1145,6 +1184,17 @@ def composite(moods, amb, q):
                     e = e.reshape(nl, k, nl, k, 3).max((1, 3))   # max-pool inside the light texel
                 irr = irr + e
                 emis = e.max(-1) > 1e-3
+            # --- white balance (applied in the page): light on bright, non-emissive surfaces -> neutral, partly ---
+            kwb = WB_K.get(atlas, {}).get(mood, 0.0)
+            ref = valid & ~emis & (alb_l.min(-1) > 0.3)
+            wb = [1.0, 1.0, 1.0]
+            if kwb and ref.sum() > 100:
+                c = irr[ref].astype(np.float64).sum(0)
+                c = c / max(c[1], 1e-12)
+                w = np.clip(np.maximum(c, 1e-6) ** -kwb, 0.6, 1.6)
+                w = w / (w * np.array([0.2126, 0.7152, 0.0722])).sum()
+                wb = [round(float(x), 3) for x in w]
+            wbs.setdefault(mood, {})[atlas] = wb
             # --- exposure (auto: percentile of lit, non-emissive surfaces -> KEY) ---
             L = look.get(mood, {})
             ev = float(L.get('exp', {}).get(atlas, 0.0))
@@ -1164,7 +1214,7 @@ def composite(moods, amb, q):
             v = np.log2(1 + np.clip(irr / sc, 0, 1) * LOG_K) / math.log2(1 + LOG_K)
             v8 = np.clip(np.round(v * 255 + rng.uniform(-.5, .5, v.shape)), 0, 255).astype(np.uint8)
             save(v8, '%s-%s' % (atlas, mood))
-            log('comp', atlas, mood, 'EV %.2f' % ev, 'scale %.4g' % sc)
+            log('comp', atlas, mood, 'EV %.2f' % ev, 'scale %.4g' % sc, 'wb', wb)
     # manifest: atlas files, scales and exposures (the realtime parts use the same exposures)
     mp = os.path.join(OUT, 'geo.json')
     if os.path.exists(mp):
@@ -1176,6 +1226,7 @@ def composite(moods, amb, q):
             lk = man.setdefault('look', {}).setdefault(mood, {})
             lk.setdefault('exp', {}).update(used.get(mood, {}))
             lk['irs'] = scales.get(mood, {})
+            lk['wb'] = wbs.get(mood, {})
         json.dump(man, open(mp, 'w'), separators=(',', ':'))
 
 
