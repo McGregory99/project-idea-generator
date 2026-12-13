@@ -739,10 +739,10 @@ def _manhole(nb):
 # STREET
 # ---------------------------------------------------------------------------------------------
 def street():
-    near = Acc('ent_calle', dens=0.75)
-    mid = Acc('ent_calle_media', dens=0.22)
-    # --- road (our street), split by distance
-    xs = [-45.0, -30.0, -16.0, -8.0, 0.0, 8.0, 16.0, 30.0, 45.0]
+    near = Acc('ent_calle', dens=0.45)
+    mid = Acc('ent_calle_media', dens=0.15)
+    # --- road (our street, between the cross streets incl. both intersections), split by distance
+    xs = [X_W - 3.0, -30.0, -16.0, -8.0, 0.0, 8.0, 16.0, 30.0, X_E + 3.0]
     for a, b in zip(xs[:-1], xs[1:]):
         acc = near if -16.0 <= a and b <= 16.0 else mid
         acc.poly([(a, SY, RD_Z0), (b, SY, RD_Z0), (b, SY, RD_Z1), (a, SY, RD_Z1)], M['asf'], n=(0, 1, 0))
@@ -754,10 +754,6 @@ def street():
         a2, b2 = max(a, BLK_X0), min(b, BLK_X1)
         acc = near if -16.0 <= a and b <= 16.0 else mid
         acc.poly([(a2, SWY, FS_Z0), (b2, SWY, FS_Z0), (b2, SWY, FS_Z1), (a2, SWY, FS_Z1)], M['acera'], n=(0, 1, 0))
-    # sidewalk ends at the block corners (vertical faces down to the road)
-    for (x, z0, z1, sx) in ((BLK_X0, SW_Z0, CB_Z0, -1), (BLK_X1, SW_Z0, CB_Z0, 1),
-                            (BLK_X0, FS_Z0, FS_Z1, -1), (BLK_X1, FS_Z0, FS_Z1, 1)):
-        pass
     near.done()
     mid.done()
     curbs(VADO)
@@ -789,12 +785,6 @@ def sidewalk_n(near, mid, vado):
     # step face from the gate sill (1.24) up to the sidewalk
     near.poly([(GATE[0], 1.235, 19.79), (GATE[1], 1.235, 19.79), (GATE[1], SWY, 19.79), (GATE[0], SWY, 19.79)],
               M['acera_canto'], n=(0, 0, -1))
-    # sidewalk ends at the block corners
-    for x, s in ((BLK_X0, -1), (BLK_X1, 1)):
-        mid.poly([(x, SY - 0.02, SW_Z0), (x, SY - 0.02, CB_Z1), (x, SWY, CB_Z1), (x, SWY, SW_Z0)], M['acera_canto'],
-                 n=(s, 0, 0))
-        mid.poly([(x, SY - 0.02, FS_Z0 - 0.14), (x, SY - 0.02, FS_Z1), (x, SWY, FS_Z1), (x, SWY, FS_Z0 - 0.14)],
-                 M['acera_canto'], n=(s, 0, 0))
 
 
 def curbs(vado):
@@ -815,7 +805,7 @@ def curbs(vado):
         for (z0, z1) in ((CB_Z0, CB_Z1), (FC_Z0, FC_Z1)):
             t = top if z0 < 23 else CURB_Y
             objs.append(lib.box(b - a, t - (SY - 0.03), z1 - z0, mat, (a + b) / 2, SY - 0.03, (z0 + z1) / 2,
-                                name='ent_bordillo', bevel=0.012, seg=2, dens=0.7))
+                                name='ent_bordillo', bevel=0.012, seg=1, dens=0.5))
         x += L
     # vado transition pieces (sloped top) are approximated by the lowered pieces + wedges
     for xe, s in ((V0, -1), (V1, 1)):
@@ -1029,7 +1019,7 @@ def car():
             for l in ff.loops:
                 l[uvl].uv = (l.vert.co.y, l.vert.co.z)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    body = lib._new_obj('ent_coche', bm, [M[m] for m in mats], 0, 0, 0, 0, 'bake', 'base', 1.0, 'Escena')
+    body = lib._new_obj('ent_coche', bm, [M[m] for m in mats], 0, 0, 0, 0, 'bake', 'base', 0.8, 'Escena')
     # ---- wheels: tyre (lathe, axis across the car) + alloy rim
     w = Acc('ent_coche_ruedas', dens=0.8, smooth=True, share=True)
     TY = [(0.200, 0.084), (0.222, 0.097), (0.262, 0.100), (0.292, 0.094), (0.305, 0.078), (0.310, 0.050),
@@ -1042,8 +1032,8 @@ def car():
             zc = cz + side * 0.752
             c = (cx + xa, cy + WR - 0.006, zc)
             ax = 'z' if side > 0 else '-z'
-            w.lathe(TY, M['car_tyre'], c, axis=ax, n=32, ref=(0.255, 0.0))
-            w.lathe(RIM, M['car_rim'], c, axis=ax, n=32, ref=(0.1, -1.0), uvmode='plane')
+            w.lathe(TY, M['car_tyre'], c, axis=ax, n=24, ref=(0.255, 0.0))
+            w.lathe(RIM, M['car_rim'], c, axis=ax, n=24, ref=(0.1, -1.0), uvmode='plane')
             # brake disc / hub seen through the spokes
             w.lathe([(0.0, 0.0), (0.17, 0.0)], M['car_under'], c, axis=ax, n=16, ref=(0.1, -1.0))
     w.done()
@@ -1231,16 +1221,1688 @@ def furniture():
     cab.done()
 
 
+# =============================================================================================
+# NEIGHBOURS - materials
+# =============================================================================================
+PAL = {'blanco': '#e5e0d4', 'crema': '#e6d8b8', 'ocre': '#d3a96f', 'verde': '#c3ceaa', 'terracota': '#b9694a',
+       'amarillo': '#e3c98a', 'rosa': '#dfbfae', 'melocoton': '#e4c4a0', 'gris': '#aaa79f', 'azul': '#b8c6cd',
+       'salmon': '#d99b7e', 'hueso': '#ddd5c2'}
+
+
+def rev(name):
+    k = 'rev_' + name
+    if k not in M:
+        c = PAL[name]
+        M[k] = material('ent_rev_' + name, atlas='ext', rough=0.92,
+                        base=lambda nb, c=c: _render(nb, c, var=0.06, grime=0.4, streak=0.4, base_dirt=0.4))
+    return M[k]
+
+
+def _tiles(nb, c='#a8552f'):
+    """canal tiles: UV u along the eave, v up the slope."""
+    s = nb.sep(nb.uv())
+    u, v = s[0], s[1]
+    p = nb.pos()
+    col = nb.math(nb.math(u, 2 * PI / 0.16, 'MULTIPLY'), 0.0, 'SINE')
+    tone = nb.mix(nb.maprange(nb.noise(p, 2.5, 3), 0.3, 0.7), sh(c, 0.82), sh(c, 1.12))
+    c1 = nb.mix(nb.maprange(col, -1.0, 1.0), sh(c, 0.62), tone)
+    row = nb.math(nb.math(v, 1 / 0.36, 'MULTIPLY'), 0.0, 'FRACT')
+    c1 = nb.mix(nb.maprange(row, 0.9, 1.0, 0.0, 0.55), c1, '#3c2418')
+    c1 = nb.mix(nb.maprange(nb.noise(p, 0.9, 4, 0.6), 0.55, 0.75, 0.0, 0.55), c1, '#5d5a4b')
+    lich = nb.maprange(nb.noise(p, 12.0, 3), 0.68, 0.74, 0.0, 0.45)
+    return nb.mix(lich, c1, '#cfc6ad')
+
+
+def _glass(nb, curtain=0.5):
+    p = nb.pos()
+    up = nrm_up(nb)
+    c = nb.mix(nb.maprange(nb.height(), 0.0, 9.0), '#262b31', '#3a434c')
+    cur = nb.maprange(nb.noise(p, 0.55, 2), 0.5 - curtain * 0.2, 0.62 - curtain * 0.2, 0.0, 0.85)
+    fold = nb.wave(p, 9.0, 1.0, 1.0, 'BANDS', 'X')
+    ccol = nb.mix(nb.maprange(fold, 0.2, 0.8), '#a79f90', '#d8d0c0')
+    c = nb.mix(cur, c, ccol)
+    refl = nb.maprange(nb.noise(nb.math_v(p, (2.0, 2.0, 0.6), 'MULTIPLY'), 1.0, 3), 0.45, 0.7, 0.0, 0.35)
+    return nb.mix(refl, c, '#8a96a1')
+
+
+def _louver(nb, c):
+    s = nb.sep(nb.uv())
+    v = s[1]
+    sl = nb.math(nb.math(v, 1 / 0.055, 'MULTIPLY'), 0.0, 'FRACT')
+    col = nb.mix(nb.maprange(sl, 0.0, 0.75), sh(c, 1.12), sh(c, 0.72))
+    col = nb.mix(nb.maprange(sl, 0.85, 1.0, 0.0, 0.8), col, sh(c, 0.42))
+    p = nb.pos()
+    return nb.mix(nb.maprange(nb.noise(p, 5.0, 4), 0.55, 0.8, 0.0, 0.4), col, mixh(c, '#8d8577', 0.6))
+
+
+def _blind(nb, c):
+    s = nb.sep(nb.uv())
+    sl = nb.math(nb.math(s[1], 1 / 0.045, 'MULTIPLY'), 0.0, 'FRACT')
+    col = nb.mix(nb.maprange(sl, 0.75, 0.95, 0.0, 0.7), c, sh(c, 0.6))
+    return nb.mix(nb.maprange(nb.noise(nb.pos(), 3.0, 3), 0.5, 0.8, 0.0, 0.3), col, sh(c, 0.8))
+
+
+def _garage(nb, c, period=0.12):
+    s = nb.sep(nb.uv())
+    sl = nb.math(nb.math(s[1], 1 / period, 'MULTIPLY'), 0.0, 'FRACT')
+    col = nb.mix(nb.maprange(sl, 0.0, 0.12, 0.6, 0.0), c, sh(c, 0.7))
+    col = nb.mix(nb.maprange(sl, 0.88, 1.0, 0.0, 0.5), col, sh(c, 1.15))
+    p = nb.pos()
+    col = nb.mix(nb.maprange(nb.height(), SY + 0.1, SY + 0.6, 0.35, 0.0), col, '#6b6255')
+    return nb.mix(nb.maprange(nb.noise(nb.math_v(p, (5, 5, 0.4), 'MULTIPLY'), 1.0, 3), 0.55, 0.8, 0.0, 0.35), col,
+                  sh(c, 0.75))
+
+
+def _door_wood(nb, c):
+    s = nb.sep(nb.uv())
+    p = nb.pos()
+    gr = nb.noise(nb.math_v(p, (30.0, 30.0, 1.5), 'MULTIPLY'), 1.0, 5, 0.6)
+    col = nb.mix(nb.maprange(gr, 0.3, 0.7), sh(c, 0.8), sh(c, 1.15))
+    pl = nb.math(nb.math(s[0], 1 / 0.12, 'MULTIPLY'), 0.0, 'FRACT')
+    return nb.mix(nb.maprange(pl, 0.92, 1.0, 0.0, 0.6), col, sh(c, 0.45))
+
+
+def _block(nb):
+    """raw concrete block party wall (bloque visto), 50 x 25."""
+    uv = nb.uv()
+    p = nb.pos()
+    c1 = nb.mix(nb.maprange(nb.noise(p, 1.0, 2), 0.3, 0.7), '#8c8a84', '#9d9a92')
+    t = nb.brick(uv, c1, '#85827b', '#b5b1a7', scale=1.0, mortar_size=0.012, w=0.5, h=0.25, offset=0.5, bias=0.0)
+    t = nb.mix(nb.maprange(nb.noise(p, 20.0, 4), 0.4, 0.8, 0.0, 0.35), t, '#5e5c57')
+    ps = nb.math_v(p, (5.0, 5.0, 0.3), 'MULTIPLY')
+    return nb.mix(nb.maprange(nb.noise(ps, 1.0, 3), 0.55, 0.75, 0.0, 0.5), t, '#4f4a42')
+
+
+def _basalt(nb):
+    """basalt masonry retaining wall (piedra seca / mamposteria)."""
+    p = nb.pos()
+    vo = nb.voronoi(nb.math_v(p, (1.0, 1.0, 1.6), 'MULTIPLY'), 3.2, 0.9, feature='DISTANCE_TO_EDGE')
+    stone = nb.mix(nb.maprange(nb.voronoi(nb.math_v(p, (1.0, 1.0, 1.6), 'MULTIPLY'), 3.2, 0.9, out='Color',
+                                          feature='F1'), 0.0, 1.0), '#3b3936', '#5d5a55')
+    stone = nb.mix(nb.maprange(nb.noise(p, 14.0, 4), 0.4, 0.8, 0.0, 0.5), stone, '#77736c')
+    return nb.mix(nb.maprange(vo, 0.035, 0.015), stone, '#9c968b')
+
+
+def _canteria(nb):
+    """dressed basalt (quoins, plinths, door surrounds)."""
+    uv = nb.uv()
+    p = nb.pos()
+    t = nb.brick(uv, '#545250', '#615e5a', '#3e3c3a', scale=1.0, mortar_size=0.006, w=0.45, h=0.32, offset=0.5)
+    t = nb.mix(nb.maprange(nb.noise(p, 30.0, 4), 0.4, 0.8, 0.0, 0.5), t, '#7a7671')
+    return nb.mix(nb.maprange(nb.noise(p, 2.0, 3), 0.55, 0.75, 0.0, 0.35), t, '#3a3631')
+
+
+def _roof_flat(nb, c, tiles=False):
+    p = nb.pos()
+    col = nb.mix(nb.maprange(nb.noise(p, 0.6, 3), 0.3, 0.7), sh(c, 0.88), sh(c, 1.08))
+    if tiles:
+        col = nb.brick(nb.uv(), col, sh(c, 0.92), '#9a8c7d', scale=1.0, mortar_size=0.006, w=0.28, h=0.14, offset=0.0,
+                       bias=0.0)
+    col = nb.mix(nb.maprange(nb.noise(p, 1.8, 4, 0.6), 0.55, 0.78, 0.0, 0.5), col, '#5e5850')
+    return nb.mix(nb.maprange(nb.noise(p, 9.0, 3), 0.6, 0.75, 0.0, 0.3), col, sh(c, 0.7))
+
+
+def _lawn(nb, c0='#4d6b2c', c1='#7e9a46', dry=0.3):
+    p = nb.pos()
+    c = nb.ramp(nb.noise(p, 0.9, 4, 0.6), [(0.0, c0), (1.0, c1)])
+    c = nb.mix(nb.maprange(nb.noise(p, 25.0, 3), 0.3, 0.7, 0.0, 0.5), c, sh(c0, 0.75))
+    return nb.mix(nb.maprange(nb.noise(p, 0.35, 3), 0.55, 0.7, 0.0, dry), c, '#a59660')
+
+
+def _soil(nb, c='#5a4636'):
+    p = nb.pos()
+    c1 = nb.mix(nb.maprange(nb.noise(p, 2.0, 4), 0.3, 0.7), sh(c, 0.8), sh(c, 1.15))
+    return nb.mix(nb.maprange(nb.noise(p, 30.0, 3), 0.6, 0.7, 0.0, 0.5), c1, '#8d8170')
+
+
+def _picon(nb):
+    p = nb.pos()
+    c = nb.mix(nb.maprange(nb.noise(p, 40.0, 3), 0.3, 0.7), '#221d1b', '#3d3532')
+    return nb.mix(nb.maprange(nb.voronoi(p, 60.0, 1.0), 0.0, 0.3, 0.6, 0.0), c, '#5a4a43')
+
+
+def _paving(nb, c, w=0.33, h=0.33, mortar='#9a8f80', off=0.0):
+    p = nb.pos()
+    c2 = nb.mix(nb.maprange(nb.noise(p, 0.8, 2), 0.3, 0.7), sh(c, 0.9), sh(c, 1.06))
+    t = nb.brick(nb.uv(), c2, sh(c, 0.93), mortar, scale=1.0, mortar_size=0.006, w=w, h=h, offset=off, bias=0.0)
+    t = nb.mix(nb.maprange(nb.noise(p, 1.2, 4, 0.6), 0.55, 0.75, 0.0, 0.45), t, sh(c, 0.62))
+    return t
+
+
+def _far_facade(nb, c, shop=False):
+    """distant houses: render colour + painted window grid (storeys of 3 m, UV v from the house base)."""
+    s = nb.sep(nb.uv())
+    u, v = s[0], s[1]
+    p = nb.pos()
+    col = nb.mix(nb.maprange(nb.noise(p, 0.3, 3), 0.3, 0.7), sh(c, 0.92), sh(c, 1.04))
+    col = nb.mix(nb.maprange(nb.noise(nb.math_v(p, (4, 4, 0.3), 'MULTIPLY'), 1.0, 3), 0.55, 0.75, 0.0, 0.3), col,
+                 sh(c, 0.72))
+    fv = nb.math(nb.math(v, 1 / 3.0, 'MULTIPLY'), 0.0, 'FRACT')
+    fu = nb.math(nb.math(u, 1 / 3.1, 'MULTIPLY'), 0.0, 'FRACT')
+    win = mul(nb, band(nb, fv, 0.32, 0.71, 0.006), band(nb, fu, 0.30, 0.68, 0.006))
+    cell = nb.comb(nb.math(nb.math(u, 1 / 3.1, 'MULTIPLY'), 0.0, 'FLOOR'),
+                   nb.math(nb.math(v, 1 / 3.0, 'MULTIPLY'), 0.0, 'FLOOR'), 0.0)
+    wn = nb.node('ShaderNodeTexWhiteNoise', noise_dimensions='3D')
+    nb.set(wn.inputs['Vector'], nb.math_v(cell, p, 'ADD') if False else cell)
+    r = wn.outputs['Value']
+    wc = nb.mix(nb.maprange(r, 0.55, 0.56), '#2d3237', '#4a3a2e')
+    wc = nb.mix(nb.maprange(r, 0.8, 0.81), wc, '#d8d2c4')
+    frame = mul(nb, band(nb, fv, 0.30, 0.73, 0.004), band(nb, fu, 0.28, 0.70, 0.004))
+    col = nb.mix(frame, col, sh(c, 1.08))
+    col = nb.mix(win, col, wc)
+    # ground floor: doors / garage doors (period 4.6 m)
+    gu = nb.math(nb.math(u, 1 / 4.6, 'MULTIPLY'), 0.0, 'FRACT')
+    gd = mul(nb, band(nb, v, 0.05, 2.25, 0.01), band(nb, gu, 0.62, 0.92, 0.004))
+    col = nb.mix(gd, col, '#bdb7ab' if not shop else '#7d8084')
+    dirt = nb.maprange(v, 0.0, 0.7, 0.35, 0.0)
+    return nb.mix(dirt, col, '#6a6254')
+
+
+def make_nb_mats():
+    mt = lambda key, name, **kw: M.__setitem__(key, material('ent_' + name, atlas='ext', **kw))
+    mt('bloque', 'bloque', base=_block, rough=0.95)
+    mt('basalto', 'basalto', base=_basalt, rough=0.95)
+    mt('canteria', 'canteria', base=_canteria, rough=0.9)
+    mt('zocalo', 'zocalo', base=lambda nb: _render(nb, '#8c877d', 0.05, 0.3, 0.2, 0.5), rough=0.9)
+    mt('zocalo_os', 'zocalo_oscuro', base=lambda nb: _render(nb, '#5d5a55', 0.05, 0.3, 0.2, 0.4), rough=0.9)
+    mt('alb', 'albardilla', base=lambda nb: _granite(nb, '#c9c4b8'), rough=0.85)
+    mt('alb_w', 'albardilla_blanca', base=lambda nb: _render(nb, '#e2ddd2', 0.04, 0.5, 0.3, 0.0), rough=0.9)
+    mt('teja', 'teja', base=_tiles, rough=0.8)
+    mt('teja2', 'teja_vieja', base=lambda nb: _tiles(nb, '#9a5a3c'), rough=0.85)
+    mt('azotea_g', 'azotea_gris', base=lambda nb: _roof_flat(nb, '#a19d95'), rough=0.9)
+    mt('azotea_r', 'azotea_roja', base=lambda nb: _roof_flat(nb, '#8c4c3b'), rough=0.9)
+    mt('azotea_t', 'azotea_rasilla', base=lambda nb: _roof_flat(nb, '#b5785a', True), rough=0.9)
+    mt('azotea_b', 'azotea_blanca', base=lambda nb: _roof_flat(nb, '#c9c6be'), rough=0.9)
+    mt('vidrio', 'vidrio', base=_glass, rough=0.1)
+    mt('vidrio_luz', 'vidrio_luz', base=lambda nb: _glass(nb, 0.9), rough=0.2, emit='#ffc98f', emit_strength=2.2,
+       emit_moods=('noche',))
+    mt('vidrio_luz2', 'vidrio_luz_tarde', base=lambda nb: _glass(nb, 0.9), rough=0.2, emit='#ffd7a6',
+       emit_strength=1.6, emit_moods=('tarde', 'noche'))
+    mt('marco_b', 'marco_blanco', base=lambda nb: _plastic(nb, '#dedcd5', 0.15), rough=0.5)
+    mt('marco_m', 'marco_marron', base=lambda nb: _plastic(nb, '#4f3829', 0.1), rough=0.5)
+    mt('madera_v', 'madera_verde', base=lambda nb: _door_wood(nb, '#2e5a3e'), rough=0.6)
+    mt('madera_m', 'madera_balcon', base=lambda nb: _door_wood(nb, '#4a2f1f'), rough=0.6)
+    mt('contra_v', 'contraventana_verde', base=lambda nb: _louver(nb, '#2f5d40'), rough=0.6)
+    mt('contra_b', 'contraventana_blanca', base=lambda nb: _louver(nb, '#e4e2db'), rough=0.6)
+    mt('contra_m', 'contraventana_marron', base=lambda nb: _louver(nb, '#6a4429'), rough=0.6)
+    mt('persiana', 'persiana', base=lambda nb: _blind(nb, '#cbbfa5'), rough=0.6)
+    mt('persiana_b', 'persiana_blanca', base=lambda nb: _blind(nb, '#e3e0d8'), rough=0.6)
+    mt('persiana_m', 'persiana_marron', base=lambda nb: _blind(nb, '#6d4c34'), rough=0.6)
+    mt('puerta', 'puerta_madera', base=lambda nb: _door_wood(nb, '#5b3a23'), rough=0.6)
+    mt('puerta_v', 'puerta_verde', base=lambda nb: _garage(nb, '#2f4f38', 0.5), rough=0.5)
+    mt('puerta_n', 'puerta_negra', base=lambda nb: _garage(nb, '#262626', 0.5), rough=0.5)
+    mt('garaje_b', 'garaje_blanco', base=lambda nb: _garage(nb, '#dcdad3', 0.12), rough=0.5)
+    mt('garaje_m', 'garaje_marron', base=lambda nb: _garage(nb, '#6a4a32', 0.1), rough=0.5)
+    mt('garaje_v', 'garaje_verde', base=lambda nb: _garage(nb, '#335a3d', 0.09), rough=0.5)
+    mt('cierre', 'cierre_metalico', base=lambda nb: _garage(nb, '#8d9093', 0.07), rough=0.5)
+    mt('dep_n', 'deposito_negro', base=lambda nb: _plastic(nb, '#202020', 0.3), rough=0.5)
+    mt('dep_b', 'deposito_blanco', base=lambda nb: _plastic(nb, '#d7d4cb', 0.4), rough=0.5)
+    mt('dep_a', 'deposito_azul', base=lambda nb: _plastic(nb, '#3a5a86', 0.3), rough=0.5)
+    mt('solar', 'panel_solar', rough=0.3, base=lambda nb: nb.mix(
+        nb.brick(nb.uv(), '#ffffff', '#ffffff', '#000000', scale=1.0, mortar_size=0.01, w=0.16, h=0.16, offset=0.0,
+                 out='Factor'), '#1b2a45', '#7f8790'))
+    mt('cesped', 'cesped_vecino', base=_lawn, rough=0.95)
+    mt('cesped_seco', 'cesped_seco', base=lambda nb: _lawn(nb, '#6c7334', '#a69a5c', 0.6), rough=0.95)
+    mt('tierra', 'tierra', base=_soil, rough=0.95)
+    mt('picon', 'picon', base=_picon, rough=0.95)
+    mt('barro', 'baldosa_barro', base=lambda nb: _paving(nb, '#b26a45', 0.33, 0.33, '#8a7562'), rough=0.85)
+    mt('losa_g', 'baldosa_gris', base=lambda nb: _paving(nb, '#a9a499', 0.4, 0.4, '#7c776d'), rough=0.85)
+    mt('adoquin', 'adoquin', base=lambda nb: _paving(nb, '#8f8a82', 0.2, 0.1, '#5f5b54', 0.5), rough=0.85)
+    mt('hormigon', 'hormigon', base=lambda nb: _render(nb, '#9e9a90', 0.05, 0.5, 0.2, 0.3), rough=0.9)
+    mt('plaza', 'plaza', base=lambda nb: nb.mix(dashes(nb, nb.sep(nb.uv())[0], 3.0, 0.1, 0.0, 0.01),
+                                                _paving(nb, '#bab4a7', 0.5, 0.5, '#8e887c'), _canteria(nb)), rough=0.85)
+    mt('banco', 'banco_madera', base=lambda nb: _door_wood(nb, '#7d5a3c'), rough=0.7)
+    mt('lamp_porch', 'aplique_vecino', base='#f0e6d0', rough=0.4, emit='#ffcf8f', emit_strength=8.0,
+       emit_moods=('tarde', 'noche'))
+
+
+# =============================================================================================
+# facade builder
+# =============================================================================================
+def facade(acc, F, L, yb, yt, ops, mat, plinth=None, trim=None, sw=0.10, det=2, corner=None):
+    """grid facade with openings (cells inside an opening are skipped and get reveals + content).
+    ops: dicts u0 u1 y0 y1 k (+ options). UV v = height above yb. corner=(mat, w): quoins."""
+    ub = {0.0, L}
+    vb = {yb, yt}
+    if plinth:
+        vb.add(plinth[1])
+    if corner:
+        ub |= {corner[1], L - corner[1]}
+    for o in ops:
+        ub |= {o['u0'], o['u1']}
+        vb |= {o['y0'], o['y1']}
+        if trim and o.get('trim', True):
+            ub |= {o['u0'] - sw, o['u1'] + sw}
+            vb |= {o['y1'] + sw}
+            if o['k'] == 'win':
+                vb.add(o['y0'] - sw * 0.6)
+    U = _uniq(sorted(u for u in ub if -1e-6 <= u <= L + 1e-6))
+    Y = _uniq(sorted(y for y in vb if yb - 1e-6 <= y <= yt + 1e-6))
+    for i in range(len(U) - 1):
+        for j in range(len(Y) - 1):
+            uc, yc = (U[i] + U[i + 1]) / 2, (Y[j] + Y[j + 1]) / 2
+            if any(o['u0'] < uc < o['u1'] and o['y0'] < yc < o['y1'] for o in ops):
+                continue
+            m = mat
+            if plinth and yc < plinth[1]:
+                m = plinth[0]
+            if corner and (uc < corner[1] or uc > L - corner[1]):
+                m = corner[0]
+            if trim:
+                for o in ops:
+                    if not o.get('trim', True):
+                        continue
+                    lo = o['y0'] - sw * 0.6 if o['k'] == 'win' else o['y0']
+                    if o['u0'] - sw < uc < o['u1'] + sw and lo < yc < o['y1'] + sw:
+                        m = o.get('trim_mat', trim)
+                        break
+            acc.poly([F.p(U[i], Y[j]), F.p(U[i + 1], Y[j]), F.p(U[i + 1], Y[j + 1]), F.p(U[i], Y[j + 1])], m,
+                     uvs=[(U[i], Y[j] - yb), (U[i + 1], Y[j] - yb), (U[i + 1], Y[j + 1] - yb), (U[i], Y[j + 1] - yb)],
+                     n=F.n3())
+    for o in ops:
+        opening(acc, F, o, mat if not trim or not o.get('trim', True) else o.get('trim_mat', trim), yb, det)
+
+
+def _uniq(a, eps=1e-4):
+    out = []
+    for v in a:
+        if not out or v - out[-1] > eps:
+            out.append(v)
+    return out
+
+
+def opening(acc, F, o, rmat, yb, det):
+    u0, u1, y0, y1 = o['u0'], o['u1'], o['y0'], o['y1']
+    k = o['k']
+    d = o.get('dep', 0.16 if k != 'garage' else 0.12)
+    n = F.n3()
+    dd = F.d3()
+    P = F.p
+    acc.poly([P(u0, y0, 0), P(u0, y0, -d), P(u0, y1, -d), P(u0, y1, 0)], rmat, n=dd, v0=yb)
+    acc.poly([P(u1, y0, -d), P(u1, y0, 0), P(u1, y1, 0), P(u1, y1, -d)], rmat, n=(-dd[0], 0, -dd[2]), v0=yb)
+    acc.poly([P(u0, y1, 0), P(u1, y1, 0), P(u1, y1, -d), P(u0, y1, -d)], rmat, n=(0, -1, 0))
+    if y0 > yb + 1e-3:
+        acc.poly([P(u0, y0, 0), P(u0, y0, -d), P(u1, y0, -d), P(u1, y0, 0)], rmat, n=(0, 1, 0))
+    back = [P(u0, y0, -d), P(u1, y0, -d), P(u1, y1, -d), P(u0, y1, -d)]
+    buv = [(u0, y0 - yb), (u1, y0 - yb), (u1, y1 - yb), (u0, y1 - yb)]
+    fr = M[o.get('frame', 'marco_b')]
+    w, h = u1 - u0, y1 - y0
+    if k in ('win', 'balc'):
+        acc.poly(back, M[o.get('glass', 'vidrio')], uvs=buv, n=n)
+        if det >= 2:
+            fw = 0.05
+            dz0, dz1 = -d + 0.002, -d + 0.05
+            acc.obox(F, u0, u1, y0, y0 + fw, dz0, dz1, fr, skip=('-n', '-y'), v0=yb)
+            acc.obox(F, u0, u1, y1 - fw, y1, dz0, dz1, fr, skip=('-n', '+y'), v0=yb)
+            acc.obox(F, u0, u0 + fw, y0 + fw, y1 - fw, dz0, dz1, fr, skip=('-n', '-y', '+y', '-u'), v0=yb)
+            acc.obox(F, u1 - fw, u1, y0 + fw, y1 - fw, dz0, dz1, fr, skip=('-n', '-y', '+y', '+u'), v0=yb)
+            if w > 0.75:
+                um = (u0 + u1) / 2
+                acc.obox(F, um - 0.03, um + 0.03, y0 + fw, y1 - fw, dz0, dz1 - 0.005, fr, skip=('-n', '-y', '+y'),
+                         v0=yb)
+            if k == 'balc' or h > 1.6:
+                yt_ = y0 + (0.9 if k == 'balc' else h * 0.72)
+                acc.obox(F, u0 + fw, u1 - fw, yt_ - 0.02, yt_ + 0.02, dz0, dz1 - 0.01, fr, skip=('-n',), v0=yb)
+        if o.get('blind'):
+            f = o['blind']
+            yl = y1 - f * h
+            acc.poly([P(u0, yl, -0.07), P(u1, yl, -0.07), P(u1, y1, -0.07), P(u0, y1, -0.07)],
+                     M[o.get('blind_mat', 'persiana')], uvs=[(u0, yl), (u1, yl), (u1, y1), (u0, y1)], n=n)
+            acc.poly([P(u0, yl, -0.07), P(u0, yl, -0.085), P(u1, yl, -0.085), P(u1, yl, -0.07)],
+                     M[o.get('blind_mat', 'persiana')], n=(0, -1, 0))
+        if k == 'win' and det >= 1:
+            acc.obox(F, u0 - 0.05, u1 + 0.05, y0 - 0.04, y0 + 0.015, -0.03, 0.05, M[o.get('sill', 'alb')],
+                     skip=('-n',), v0=yb)
+        if o.get('shut') and det >= 2:
+            sm = M[o['shut']]
+            sw_ = w / 2
+            for (a, b, dr) in ((u0 - sw_ - 0.03, u0 - 0.03, 1), (u1 + 0.03, u1 + sw_ + 0.03, -1)):
+                acc.obox(F, a, b, y0 + 0.005, y1 - 0.005, 0.012, 0.04, sm, skip=('-n',), v0=y0)
+        if o.get('reja') and det >= 2:
+            ir = M['hierro']
+            nb_ = max(3, int(w / 0.12))
+            for i in range(nb_ + 1):
+                uu = u0 + 0.04 + (w - 0.08) * i / nb_
+                acc.obox(F, uu - 0.008, uu + 0.008, y0 + 0.01, y1 - 0.01, -0.035, -0.019, ir, skip=('-n', '-y', '+y'),
+                         v0=yb)
+            for yy in (y0 + 0.12, y1 - 0.12):
+                acc.obox(F, u0 + 0.01, u1 - 0.01, yy - 0.015, yy + 0.015, -0.04, -0.02, ir, skip=('-n',), v0=yb)
+        if k == 'balc' and o.get('bal'):
+            balcony(acc, F, o, yb, det)
+    elif k == 'door':
+        acc.poly(back, M[o.get('door', 'puerta')], uvs=buv, n=n)
+        if det >= 2:
+            fw = 0.06
+            acc.obox(F, u0, u0 + fw, y0, y1, -d, -d + 0.05, fr if o.get('frame') else M['marco_m'],
+                     skip=('-n', '-y', '-u'), v0=yb)
+            acc.obox(F, u1 - fw, u1, y0, y1, -d, -d + 0.05, fr if o.get('frame') else M['marco_m'],
+                     skip=('-n', '-y', '+u'), v0=yb)
+            acc.obox(F, u0 + fw, u1 - fw, y1 - fw, y1, -d, -d + 0.05, fr if o.get('frame') else M['marco_m'],
+                     skip=('-n', '+y'), v0=yb)
+            # handle
+            hu = u1 - 0.14 if not o.get('left') else u0 + 0.14
+            acc.obox(F, hu - 0.06, hu + 0.06, y0 + 1.0, y0 + 1.03, -d + 0.02, -d + 0.06, M['galv'], skip=('-n',),
+                     v0=yb)
+        for (i, (sy0, sy1, sd)) in enumerate(o.get('steps', [])):
+            acc.obox(F, u0 - 0.15, u1 + 0.15, sy0, sy1, -0.02, sd, M[o.get('step_mat', 'alb')], skip=('-n', '-y'),
+                     v0=sy0)
+        if o.get('lamp') and det >= 2:
+            lu = u1 + 0.25
+            acc.obox(F, lu - 0.07, lu + 0.07, y1 + 0.1, y1 + 0.32, 0.0, 0.12, M['hierro'], skip=('-n',), v0=yb)
+            acc.obox(F, lu - 0.05, lu + 0.05, y1 + 0.12, y1 + 0.28, 0.12, 0.125, M['lamp_porch'], skip=('-n',), v0=yb)
+            p = F.p(lu, y1 + 0.2, 0.2)
+            lib.add_glow(p[0], p[1], p[2], '#ffc98a', 0.45, ('tarde', 'noche'))
+    elif k in ('garage', 'shop'):
+        acc.poly(back, M[o.get('door', 'garaje_b' if k == 'garage' else 'cierre')], uvs=buv, n=n)
+        if k == 'shop':
+            acc.obox(F, u0, u1, y1 - 0.38, y1, -d, -d + 0.22, M[o.get('door', 'cierre')], skip=('-n', '+y'), v0=yb)
+
+
+def balcony(acc, F, o, yb, det):
+    b = o['bal']
+    u0, u1 = o['u0'] - b.get('ext', 0.4), o['u1'] + b.get('ext', 0.4)
+    y0 = o['y0']
+    dep = b.get('dep', 0.85)
+    slab = M[b.get('slab', 'alb_w')]
+    acc.obox(F, u0, u1, y0 - 0.14, y0 + 0.02, 0.0, dep, slab, skip=('-n',), v0=y0 - 0.14)
+    kind = b.get('kind', 'iron')
+    rh = 1.0
+    if kind == 'solid':
+        sm = M[b.get('mat', 'rev_blanco')] if b.get('mat') in M else rev(b.get('mat', 'blanco'))
+        acc.obox(F, u0, u1, y0 + 0.02, y0 + rh, dep - 0.12, dep, sm, skip=('-y',), v0=y0)
+        for (a, c) in ((u0, u0 + 0.12), (u1 - 0.12, u1)):
+            acc.obox(F, a, c, y0 + 0.02, y0 + rh, 0.0, dep - 0.12, sm, skip=('-y', '-n', '+n'), v0=y0)
+        return
+    im = M['hierro'] if kind == 'iron' else M['madera_m']
+    t = 0.018 if kind == 'iron' else 0.05
+    # top + bottom rails
+    for (a, c, ua, ub, da, db) in ((y0 + rh - 0.04, y0 + rh, u0, u1, dep - 0.06, dep - 0.02),
+                                   (y0 + 0.1, y0 + 0.13, u0, u1, dep - 0.055, dep - 0.025)):
+        acc.obox(F, ua, ub, a, c, da, db, im, skip=(), v0=y0)
+        acc.obox(F, u0 - 0.0, u0 + 0.04, a, c, 0.0, dep - 0.06, im, skip=('-n',), v0=y0)
+        acc.obox(F, u1 - 0.04, u1, a, c, 0.0, dep - 0.06, im, skip=('-n',), v0=y0)
+    if det >= 2:
+        sp = 0.12 if kind == 'iron' else 0.16
+        nbb = int((u1 - u0) / sp)
+        for i in range(nbb + 1):
+            uu = u0 + 0.03 + (u1 - u0 - 0.06) * i / nbb
+            acc.obox(F, uu - t / 2, uu + t / 2, y0 + 0.02, y0 + rh - 0.04, dep - 0.05 - t / 2, dep - 0.05 + t / 2, im,
+                     skip=('-y', '+y'), v0=y0)
+        ns = max(1, int(dep / sp))
+        for uu in (u0 + 0.02, u1 - 0.02):
+            for i in range(1, ns):
+                dd_ = dep * i / ns
+                acc.obox(F, uu - t / 2, uu + t / 2, y0 + 0.02, y0 + rh - 0.04, dd_ - t / 2, dd_ + t / 2, im,
+                         skip=('-y', '+y'), v0=y0)
+    if kind == 'wood':
+        # Canarian balcony: posts, top beam and a small tile roof
+        for uu in (u0 + 0.05, (u0 + u1) / 2, u1 - 0.05):
+            acc.obox(F, uu - 0.05, uu + 0.05, y0 + 0.02, y0 + 2.35, dep - 0.1, dep, im, skip=('-y',), v0=y0)
+        acc.obox(F, u0, u1, y0 + 2.35, y0 + 2.47, 0.0, dep + 0.02, im, skip=('-n',), v0=y0)
+        p0, p1 = y0 + 2.75, y0 + 2.47
+        acc.poly([F.p(u0 - 0.1, p1, dep + 0.2), F.p(u1 + 0.1, p1, dep + 0.2), F.p(u1 + 0.1, p0, 0.0),
+                  F.p(u0 - 0.1, p0, 0.0)], M['teja2'],
+                 uvs=[(u0, 0.0), (u1, 0.0), (u1, 0.85), (u0, 0.85)], n=(F.nx * 0.5, 1.0, F.nz * 0.5))
+        acc.poly([F.p(u0 - 0.1, p1, dep + 0.2), F.p(u1 + 0.1, p1, dep + 0.2), F.p(u1 + 0.1, p1 - 0.0, 0.0),
+                  F.p(u0 - 0.1, p1, 0.0)], im, n=(0, -1, 0))
+
+
+# =============================================================================================
+# houses
+# =============================================================================================
+WIN_SILL, WIN_HEAD = 0.95, 2.15
+
+
+def mk_ops(spec, yf, fl):
+    """spec items: (u0, u1, floor, kind, {opts}) -> facade op dicts with absolute heights."""
+    out = []
+    lv = [yf]
+    for h in fl:
+        lv.append(lv[-1] + h)
+    for it in spec:
+        u0, u1, f, k = it[:4]
+        o = dict(it[4]) if len(it) > 4 else {}
+        fy = lv[f]
+        if k == 'win':
+            y0, y1 = fy + o.pop('sill', WIN_SILL), fy + o.pop('head', WIN_HEAD)
+        elif k == 'garage':
+            y0, y1 = fy + o.pop('base', 0.0), fy + o.pop('head', 2.35)
+        elif k == 'shop':
+            y0, y1 = fy, fy + o.pop('head', 2.6)
+        else:
+            y0, y1 = fy + o.pop('base', 0.0), fy + o.pop('head', 2.2)
+        o.update(u0=u0, u1=u1, y0=y0, y1=y1, k=k)
+        out.append(o)
+    return out
+
+
+def house(acc, H, det=2):
+    x0, x1, z0, z1 = H['box']
+    yf = H['yf']
+    fl = H['fl']
+    ytop = yf + sum(fl)
+    roof = H.get('roof', 'flat')
+    par = H.get('par', 0.7) if roof == 'flat' else 0.0
+    yt = ytop + par
+    mat = H['mat'] if not isinstance(H['mat'], str) else rev(H['mat'])
+    yb = H.get('yb', yf - 0.05)
+    for side in 'SNEW':
+        if side in H.get('skip', ''):
+            continue
+        F, L = frame_side(x0, z0, x1, z1, side)
+        sm = H.get('smat', {}).get(side, mat)
+        if isinstance(sm, str):
+            sm = M[sm] if sm in M else rev(sm)
+        ops = mk_ops(H.get('ops', {}).get(side, []), yf, fl)
+        ybs = H.get('ybs', {}).get(side, yb)
+        trim = H.get('trim')
+        if isinstance(trim, str):
+            trim = M[trim] if trim in M else rev(trim)
+        pl = H.get('plinth')
+        plinth = (M[pl[0]], pl[1]) if pl else None
+        corner = (M['canteria'], 0.42) if H.get('quoins') else None
+        facade(acc, F, L, ybs, yt, ops, sm, plinth=plinth, trim=trim if sm is mat else None, det=det, corner=corner)
+    rm = M[H.get('rmat', 'azotea_g')]
+    if roof == 'flat':
+        pt = 0.16
+        a0, a1, b0, b1 = x0 + pt, x1 - pt, z0 + pt, z1 - pt
+        acc.poly([(a0, ytop, b1), (a1, ytop, b1), (a1, ytop, b0), (a0, ytop, b0)], rm, n=(0, 1, 0))
+        if par > 0.05:
+            for (pa, pb, nn) in ((((a0, b1), (a1, b1)), None, (0, 0, -1)), (((a1, b0), (a0, b0)), None, (0, 0, 1)),
+                                 (((a1, b1), (a1, b0)), None, (-1, 0, 0)), (((a0, b0), (a0, b1)), None, (1, 0, 0))):
+                (pa_, pb_) = pa
+                acc.poly([(pa_[0], ytop, pa_[1]), (pb_[0], ytop, pb_[1]), (pb_[0], yt, pb_[1]), (pa_[0], yt, pa_[1])],
+                         mat, n=nn, v0=ytop)
+            cop = M[H.get('cop', 'alb')]
+            al = H.get('alero', '')
+            o = 0.03
+            for side in 'SNEW':
+                if side in al:
+                    continue
+                if side == 'S':
+                    acc.box(x0 - o, x1 + o, yt, yt + 0.05, b1 - 0.01, z1 + o, cop)
+                elif side == 'N':
+                    acc.box(x0 - o, x1 + o, yt, yt + 0.05, z0 - o, b0 + 0.01, cop)
+                elif side == 'E':
+                    acc.box(a1 - 0.01, x1 + o, yt, yt + 0.05, b0 + 0.01, b1 - 0.01, cop, skip=('-y', '+z', '-z'))
+                else:
+                    acc.box(x0 - o, a0 + 0.01, yt, yt + 0.05, b0 + 0.01, b1 - 0.01, cop, skip=('-y', '+z', '-z'))
+            for side in al:
+                alero(acc, x0, x1, z0, z1, yt, side, mat)
+    elif roof == 'hip':
+        hip_roof(acc, x0, x1, z0, z1, ytop, H.get('ov', 0.4), H.get('pitch', 0.5), M[H.get('rmat', 'teja')], mat)
+    for t in H.get('tanks', []):
+        tank(acc, t[0], ytop, t[1], *(t[2:] if len(t) > 2 else ()))
+    for s_ in H.get('solar', []):
+        solar(acc, s_[0], ytop, s_[1], *(s_[2:]))
+    for a in H.get('antenna', []):
+        antenna(acc, a[0], yt, a[1])
+    for (px, pz) in H.get('pipes', []):
+        acc.tube([(px, yt - 0.1, pz), (px, yb + 0.05, pz)], 0.045, M['galv'] if det < 2 else M['tubo'], n=6)
+    if H.get('room'):
+        R = dict(H['room'])
+        R.setdefault('mat', H['mat'])
+        R.setdefault('yf', ytop)
+        R.setdefault('yb', ytop - 0.02)
+        house(acc, R, det)
+
+
+def alero(acc, x0, x1, z0, z1, yt, side, mat):
+    """terracotta tile eave on top of a parapet (photo 01: neighbour wall with tiles)."""
+    F, L = frame_side(x0, z0, x1, z1, side)
+    a, b = -0.06, L + 0.06
+    yi, yo = yt + 0.20, yt - 0.02
+    di, do = -0.16, 0.36
+    tm = M['teja2']
+    acc.poly([F.p(a, yo, do), F.p(b, yo, do), F.p(b, yi, di), F.p(a, yi, di)], tm,
+             uvs=[(a, 0.0), (b, 0.0), (b, 0.56), (a, 0.56)], n=(F.nx * 0.4, 1.0, F.nz * 0.4))
+    acc.poly([F.p(a, yo, do), F.p(a, yo - 0.07, do), F.p(b, yo - 0.07, do), F.p(b, yo, do)], tm, n=F.n3())
+    acc.poly([F.p(a, yo - 0.07, do), F.p(a, yt - 0.05, 0.0), F.p(b, yt - 0.05, 0.0), F.p(b, yo - 0.07, do)], mat,
+             n=(F.nx * 0.2, -1.0, F.nz * 0.2))
+    for (u, s) in ((a, -1), (b, 1)):
+        acc.poly([F.p(u, yt - 0.05, 0.0), F.p(u, yo - 0.07, do), F.p(u, yo, do), F.p(u, yi, di), F.p(u, yt, di)],
+                 tm, n=(F.dx * s, 0, F.dz * s))
+    # inner face (towards the roof terrace) between the parapet top and the ridge of the tiles
+    acc.poly([F.p(a, yt, di), F.p(b, yt, di), F.p(b, yi, di), F.p(a, yi, di)], mat, n=(-F.nx, 0.0, -F.nz), v0=yt - 0.6)
+
+
+def hip_roof(acc, x0, x1, z0, z1, ye, ov, pitch, tm, wall):
+    a0, a1, b0, b1 = x0 - ov, x1 + ov, z0 - ov, z1 + ov
+    w, d = a1 - a0, b1 - b0
+    if w >= d:
+        h = d / 2
+        r0, r1 = (a0 + h, (b0 + b1) / 2), (a1 - h, (b0 + b1) / 2)
+    else:
+        h = w / 2
+        r0, r1 = ((a0 + a1) / 2, b0 + h), ((a0 + a1) / 2, b1 - h)
+    yr = ye + h * pitch
+    sl = math.sqrt(1 + pitch * pitch)
+    E = {'S': ((a0, b1), (a1, b1)), 'N': ((a1, b0), (a0, b0)), 'E': ((a1, b1), (a1, b0)), 'W': ((a0, b0), (a0, b1))}
+
+    def face(e, top):
+        (p0, p1) = E[e]
+        ex, ez = p1[0] - p0[0], p1[1] - p0[1]
+        L = math.hypot(ex, ez)
+        ex, ez = ex / L, ez / L
+        pts = [(p0[0], ye, p0[1]), (p1[0], ye, p1[1])] + [(t[0], yr, t[1]) for t in top]
+        uvs = []
+        for (x, y, z) in pts:
+            u = (x - p0[0]) * ex + (z - p0[1]) * ez
+            dist = abs((x - p0[0]) * (-ez) + (z - p0[1]) * ex)
+            uvs.append((u, dist * sl))
+        nn = (-ez, 1.0 / max(pitch, 0.1), ex)
+        acc.poly(pts, tm, uvs=uvs, n=(nn[0], 1.0, nn[2]) if True else None)
+    if w >= d:
+        face('S', [r1, r0])
+        face('N', [r0, r1])
+        face('E', [r1])
+        face('W', [r0])
+    else:
+        face('S', [r1])
+        face('N', [r0])
+        face('E', [r0, r1][::-1] if False else [r0, r1])
+        face('W', [r1, r0])
+    # soffit + fascia
+    for (p, q, nn) in (((a0, b1), (a1, b1), (0, 0, 1)), ((a1, b0), (a0, b0), (0, 0, -1)),
+                       ((a1, b1), (a1, b0), (1, 0, 0)), ((a0, b0), (a0, b1), (-1, 0, 0))):
+        acc.poly([(p[0], ye - 0.12, p[1]), (q[0], ye - 0.12, q[1]), (q[0], ye, q[1]), (p[0], ye, p[1])], M['alb_w'],
+                 n=nn)
+    ys = ye - 0.12
+    for q in (((a0, b1), (a1, b1), (x1, z1), (x0, z1)), ((a1, b0), (a0, b0), (x0, z0), (x1, z0)),
+              ((a1, b1), (a1, b0), (x1, z0), (x1, z1)), ((a0, b0), (a0, b1), (x0, z1), (x0, z0))):
+        acc.poly([(p[0], ys, p[1]) for p in q], wall, n=(0, -1, 0))
+
+
+def tank(acc, x, y, z, r=0.55, h=1.15, mat='dep_n'):
+    m = M[mat]
+    acc.box(x - r * 0.8, x + r * 0.8, y, y + 0.12, z - 0.1, z + 0.1, M['bloque'], skip=('-y',))
+    acc.box(x - 0.1, x + 0.1, y, y + 0.12, z - r * 0.8, z + r * 0.8, M['bloque'], skip=('-y',))
+    acc.lathe([(r - 0.03, 0.0), (r, 0.06), (r, h - 0.08), (r * 0.8, h), (r * 0.38, h + 0.04), (r * 0.36, h + 0.1),
+               (0.0, h + 0.1)], m, (x, y + 0.12, z), axis='y', n=14)
+
+
+def solar(acc, x, y, z, w=2.0, kind='termo', ry=0.0):
+    """south-facing tilted panel (+ horizontal tank for thermal)."""
+    c, s = math.cos(ry), math.sin(ry)
+    T = lambda px, py, pz: (x + px * c + pz * s, y + py, z - px * s + pz * c)
+    d, tilt = 1.05, 0.55
+    hb, ht = 0.25, 0.25 + d * math.sin(tilt)
+    zf, zb = 0.5, 0.5 - d * math.cos(tilt)
+    acc.poly([T(-w / 2, hb, zf), T(w / 2, hb, zf), T(w / 2, ht, zb), T(-w / 2, ht, zb)], M['solar'],
+             uvs=[(-w / 2, 0), (w / 2, 0), (w / 2, d), (-w / 2, d)], n=(s * 0, 1.0, c * 0.8))
+    acc.poly([T(-w / 2, hb - 0.04, zf), T(-w / 2, hb, zf), T(w / 2, hb, zf), T(w / 2, hb - 0.04, zf)], M['galv'],
+             n=(s, 0, c))
+    for px in (-w / 2 + 0.05, w / 2 - 0.05):
+        acc.tube([T(px, 0.0, zf), T(px, hb, zf)], 0.02, M['galv'], n=4)
+        acc.tube([T(px, 0.0, zb), T(px, ht, zb)], 0.02, M['galv'], n=4)
+    if kind == 'termo':
+        acc.lathe([(0.0, -w / 2), (0.24, -w / 2 + 0.02), (0.25, -w / 2 + 0.05), (0.25, w / 2 - 0.05),
+                   (0.24, w / 2 - 0.02), (0.0, w / 2)], M['dep_b'], (x, y + ht + 0.2, z + zb - 0.1), axis='x', n=12)
+
+
+def antenna(acc, x, y, z):
+    acc.tube([(x, y - 0.3, z), (x, y + 2.2, z)], 0.02, M['galv'], n=5)
+    for (h, L) in ((1.6, 0.9), (1.9, 0.7), (2.15, 0.5)):
+        acc.tube([(x - L / 2, y + h, z), (x + L / 2, y + h, z)], 0.008, M['galv'], n=4)
+    acc.lathe([(0.0, 0.0), (0.28, 0.07), (0.3, 0.09)], M['dep_b'], (x + 0.35, y + 0.9, z + 0.05), axis='z', n=12)
+
+
+def wall(acc, x0, z0, x1, z1, yb, yt, mat, cop='alb', ends=(True, True), cap=True):
+    """garden wall: axis-aligned box from (x0, z0) to (x1, z1) with a coping."""
+    along_x = (x1 - x0) >= (z1 - z0)
+    skip = ['-y']
+    if along_x:
+        if not ends[0]:
+            skip.append('-x')
+        if not ends[1]:
+            skip.append('+x')
+    else:
+        if not ends[0]:
+            skip.append('-z')
+        if not ends[1]:
+            skip.append('+z')
+    acc.box(x0, x1, yb, yt, z0, z1, mat, skip=tuple(skip) + (('+y',) if cap else ()), v0=yb)
+    if cap:
+        o = 0.025
+        acc.box(x0 - (o if along_x is False or ends[0] else 0), x1 + (o if along_x is False or ends[1] else 0),
+                yt, yt + 0.05, z0 - (o if along_x or ends[0] else 0), z1 + (o if along_x or ends[1] else 0), M[cop],
+                skip=('-y',))
+
+
+def fence(acc, x0, x1, z, yb, ywall, ytop, mat, posts=2.2, det=2, gate=None, side=1):
+    """front fence along x at z (wall face at z): masonry base to ywall + iron railing to ytop with
+    pillars every `posts` m. gate=(xa, xb): opening with a sheet+bar iron gate."""
+    t = 0.24
+    za, zb = z - t, z
+    segs = [(x0, x1)]
+    if gate:
+        segs = [(x0, gate[0] - 0.15), (gate[1] + 0.15, x1)]
+    for (a, b) in segs:
+        if b - a < 0.05:
+            continue
+        acc.box(a, b, yb, ywall, za, zb, mat, skip=('-y', '+y'), v0=yb)
+        acc.box(a - 0.02, b + 0.02, ywall, ywall + 0.05, za - 0.025, zb + 0.025, M['alb'], skip=('-y',))
+        n = max(1, int(round((b - a) / posts)))
+        px = [a + (b - a) * i / n for i in range(n + 1)]
+        for xx in px:
+            acc.box(xx - 0.15, xx + 0.15, yb, ytop, za - 0.03, zb + 0.03, mat, skip=('-y', '+y'), v0=yb)
+            acc.box(xx - 0.17, xx + 0.17, ytop, ytop + 0.06, za - 0.05, zb + 0.05, M['alb'], skip=('-y',))
+        ir = M['hierro']
+        for i in range(n):
+            ra, rb = px[i] + 0.15, px[i + 1] - 0.15
+            zc = (za + zb) / 2
+            acc.box(ra, rb, ytop - 0.1, ytop - 0.06, zc - 0.02, zc + 0.02, ir, skip=())
+            acc.box(ra, rb, ywall + 0.12, ywall + 0.15, zc - 0.015, zc + 0.015, ir, skip=())
+            if det >= 2:
+                nb_ = int((rb - ra) / 0.11)
+                for k in range(1, nb_):
+                    xx = ra + (rb - ra) * k / nb_
+                    acc.box(xx - 0.008, xx + 0.008, ywall + 0.05, ytop - 0.06, zc - 0.008, zc + 0.008, ir,
+                            skip=('-y', '+y'))
+    if gate:
+        a, b = gate
+        for xx in (a - 0.15, b + 0.15):
+            acc.box(xx - 0.15, xx + 0.15, yb, ytop + 0.1, za - 0.03, zb + 0.03, mat, skip=('-y', '+y'), v0=yb)
+            acc.box(xx - 0.17, xx + 0.17, ytop + 0.1, ytop + 0.16, za - 0.05, zb + 0.05, M['alb'], skip=('-y',))
+        zc = (za + zb) / 2
+        acc.box(a, b, SWY, SWY + 1.1, zc - 0.015, zc + 0.015, M['puerta_n'], skip=('-y',))
+        acc.box(a, b, SWY + 1.1, ytop, zc - 0.012, zc + 0.012, M['hierro'], skip=('-y',),
+                mats={'+z': M['hierro'], '-z': M['hierro']})
+
+
+def ground(acc, x0, z0, x1, z1, y, mat, holes=()):
+    xs = {x0, x1}
+    zs = {z0, z1}
+    for (a, b, c, d) in holes:
+        xs |= {min(max(a, x0), x1), min(max(c, x0), x1)}
+        zs |= {min(max(b, z0), z1), min(max(d, z0), z1)}
+    X = _uniq(sorted(xs))
+    Z = _uniq(sorted(zs))
+    for i in range(len(X) - 1):
+        for j in range(len(Z) - 1):
+            xc, zc = (X[i] + X[i + 1]) / 2, (Z[j] + Z[j + 1]) / 2
+            if any(a < xc < c and b < zc < d for (a, b, c, d) in holes):
+                continue
+            acc.poly([(X[i], y, Z[j + 1]), (X[i + 1], y, Z[j + 1]), (X[i + 1], y, Z[j]), (X[i], y, Z[j])], mat,
+                     n=(0, 1, 0))
+
+
+GARDENS = []
+CLIMB = []
+# =============================================================================================
+# near neighbours (Tier A: detailed) - our block and the block across
+# =============================================================================================
+def garden(acc, x0, z0, x1, z1, y, mat, note=True, holes=()):
+    ground(acc, x0, z0, x1, z1, y, M[mat], holes)
+    if note and mat in ('cesped', 'cesped_seco', 'tierra', 'picon'):
+        GARDENS.append([round(x0, 2), round(z0, 2), round(x1, 2), round(z1, 2), round(y, 3)])
+
+
+def nb_east1(A, D):
+    """E1: cream single-storey house + white attic, against our east wall (photo 01: wall with tile
+    eave and a downpipe seen from the gate), front yard with car gate (vado) and pedestrian gate."""
+    yg = 0.25
+    H = dict(box=(6.78, 15.8, 4.0, 15.0), yf=0.45, yb=yg - 0.05, fl=[3.0], mat='crema', par=0.55,
+             alero='WS', rmat='azotea_r', plinth=('zocalo', yg + 0.45), trim='blanco',
+             ops={'S': [(1.0, 2.2, 0, 'win', dict(blind=0.35, blind_mat='persiana_m', frame='marco_m')),
+                        (2.8, 4.0, 0, 'win', dict(blind=0.5, blind_mat='persiana_m', frame='marco_m')),
+                        (5.05, 6.05, 0, 'door', dict(steps=[(yg, yg + 0.2, 0.75), (yg + 0.2, 0.45, 0.4)],
+                                                     lamp=True)),
+                        (7.0, 8.2, 0, 'win', dict(blind=0.3, blind_mat='persiana_m', frame='marco_m', reja=True))],
+                  'W': [(6.2, 6.8, 0, 'win', dict(sill=1.65, head=2.15, glass='vidrio_luz', frame='marco_m'))],
+                  'N': [(1.2, 2.4, 0, 'win', dict(blind=0.4, blind_mat='persiana_m', frame='marco_m')),
+                        (3.6, 4.6, 0, 'door', dict(steps=[(yg, 0.45, 0.5)])),
+                        (5.6, 6.8, 0, 'win', dict(frame='marco_m', glass='vidrio_luz')),
+                        (7.6, 8.4, 0, 'win', dict(sill=1.3, frame='marco_m'))],
+                  'E': [(3.0, 4.2, 0, 'win', dict(blind=0.6, blind_mat='persiana_m', frame='marco_m')),
+                        (7.0, 8.2, 0, 'win', dict(frame='marco_m'))]},
+             tanks=[(7.9, 5.0, 0.55, 1.15), (9.1, 5.0, 0.55, 1.15)],
+             pipes=[(6.93, 15.07), (15.87, 4.12)],
+             room=dict(box=(11.2, 15.4, 6.0, 11.8), fl=[2.6], par=0.45, mat='blanco', rmat='azotea_g',
+                       ops={'S': [(0.6, 1.8, 0, 'balc', dict(frame='marco_b')),
+                                  (2.6, 3.6, 0, 'win', dict(frame='marco_b', blind=0.4, blind_mat='persiana_b'))],
+                            'W': [(2.0, 3.0, 0, 'win', dict(frame='marco_b'))]},
+                       solar=[(13.3, 8.6, 2.0, 'termo')], antenna=[(14.9, 6.4)]))
+    house(A, H, 2)
+    # front wall on the street (continues m_jardin's wall at x = 8.6) with car + pedestrian gates
+    zf0, zf1 = 19.45, FRONT_N
+    yw = 2.80
+    ms = rev('crema')
+    for (a, b) in ((8.6, 12.1), (13.6, 14.0), (17.1, 17.5)):
+        A.box(a, b, yg - 0.05, yw, zf0, zf1, ms, skip=('-y', '+y', '-x') if a == 8.6 else ('-y', '+y'), v0=SWY)
+        A.box(a - (0 if a == 8.6 else 0.02), b + 0.02, yw, yw + 0.05, zf0 - 0.025, zf1 + 0.025, M['alb'])
+    if True:
+        A.poly([(8.6, 2.66, zf0), (8.6, 2.66, zf1), (8.6, yw, zf1), (8.6, yw, zf0)], ms, n=(-1, 0, 0))
+    for (a, b) in ((12.1, 12.35), (13.35, 13.6), (14.0, 14.25), (16.85, 17.1)):
+        A.box(a, b, yg - 0.05, 3.15, zf0 - 0.03, zf1 + 0.03, ms, skip=('-y', '+y'), v0=SWY)
+        A.box(a - 0.03, b + 0.03, 3.15, 3.21, zf0 - 0.06, zf1 + 0.06, M['alb'])
+    # sliding car gate (green sheet) + pedestrian gate (black iron) + lintel strip
+    A.box(14.25, 16.85, SWY + 0.03, 3.05, 19.60, 19.64, M['garaje_v'], skip=(), v0=SWY)
+    A.box(12.35, 13.35, SWY + 0.03, 2.62, 19.60, 19.63, M['puerta_n'], skip=(), v0=SWY)
+    A.box(12.35, 13.35, 2.62, 3.15, 19.605, 19.625, M['hierro'], skip=())
+    A.box(12.35, 13.35, yg - 0.05, SWY + 0.03, 19.45, FRONT_N, M['alb'], skip=('-y',))
+    A.box(14.25, 16.85, yg - 0.05, SWY + 0.0, 19.45, FRONT_N, M['hormigon'], skip=('-y',))
+    # wall lamp on the pedestrian-gate pillar + letter box
+    A.box(13.4, 13.55, 2.55, 2.8, FRONT_N + 0.0, FRONT_N + 0.12, M['hierro'], skip=('-z',))
+    A.box(13.42, 13.53, 2.58, 2.76, FRONT_N + 0.12, FRONT_N + 0.125, M['lamp_porch'], skip=('-z',))
+    lib.add_glow(13.47, 2.68, FRONT_N + 0.2, '#ffc98a', 0.5, ('tarde', 'noche'))
+    A.box(11.6, 11.95, 2.0, 2.3, FRONT_N, FRONT_N + 0.09, M['galv'], skip=('-z',))
+    # grounds
+    garden(D, 6.75, -7.1, 17.4, 0.6, yg, 'cesped')
+    garden(D, 6.75, 0.6, 17.4, 4.0, yg + 0.02, 'barro', note=False)
+    garden(D, 15.8, 4.0, 17.4, 15.0, yg, 'hormigon', note=False)
+    garden(D, 13.6, 15.0, 17.4, 19.45, yg, 'adoquin', note=False)
+    garden(D, 6.75, 15.0, 11.2, 19.45, yg, 'tierra')
+    garden(D, 11.2, 15.0, 12.6, 19.45, yg + 0.01, 'losa_g', note=False)
+    garden(D, 12.6, 15.0, 13.6, 19.45, yg, 'picon')
+    CLIMB.append([8.6, 2.85, 19.6, 12.1, 19.6])
+    # boundary walls: E1/E2 (x = 17.5) and E1/N1 (z = -7.1)
+    wall(D, 17.4, -7.1, 17.6, 19.45, -0.05, 2.15, rev('gris'))
+    wall(D, 6.80, -7.2, 17.4, -7.0, -0.05, 1.95, rev('gris'), ends=(True, False))
+
+
+def nb_west1(A, D):
+    """W1: two-storey white house with ochre window surrounds, green shutters, street balcony, front
+    garden behind a masonry + iron fence."""
+    yg = 0.0
+    H = dict(box=(-16.3, -8.3, 2.0, 12.5), yf=0.15, yb=-0.05, fl=[3.0, 2.85], mat='blanco', par=0.75,
+             trim='ocre', plinth=('zocalo', 0.55), rmat='azotea_t',
+             ops={'S': [(0.8, 2.0, 0, 'win', dict(shut='contra_v', frame='madera_v')),
+                        (3.3, 4.3, 0, 'door', dict(steps=[(-0.05, 0.15, 0.45)], lamp=True)),
+                        (5.4, 6.6, 0, 'win', dict(shut='contra_v', frame='madera_v')),
+                        (1.3, 3.5, 1, 'balc', dict(frame='madera_v', bal=dict(ext=0.5, dep=0.9))),
+                        (5.4, 6.6, 1, 'win', dict(shut='contra_v', frame='madera_v', glass='vidrio_luz2'))],
+                  'E': [(1.6, 2.4, 0, 'win', dict(sill=1.4, reja=True, frame='madera_v')),
+                        (6.4, 7.6, 0, 'win', dict(shut='contra_v', frame='madera_v')),
+                        (2.0, 3.0, 1, 'win', dict(shut='contra_v', frame='madera_v')),
+                        (6.4, 7.6, 1, 'win', dict(shut='contra_v', frame='madera_v'))],
+                  'N': [(1.0, 2.2, 0, 'win', dict(frame='madera_v')),
+                        (3.0, 3.9, 0, 'door', dict(door='puerta_v', steps=[(-0.05, 0.15, 0.45)])),
+                        (5.2, 6.4, 0, 'win', dict(frame='madera_v', glass='vidrio_luz')),
+                        (1.5, 2.7, 1, 'win', dict(shut='contra_v', frame='madera_v')),
+                        (5.2, 6.4, 1, 'win', dict(shut='contra_v', frame='madera_v'))],
+                  'W': [(4.6, 5.4, 1, 'win', dict(frame='madera_v'))]},
+             tanks=[(-15.3, 3.2, 0.55, 1.15), (-14.1, 3.2, 0.55, 1.15, 'dep_b')],
+             solar=[(-11.5, 6.9, 2.0, 'termo')], antenna=[(-9.2, 3.0)],
+             pipes=[(-8.24, 12.3), (-16.36, 2.2)])
+    house(A, H, 2)
+    fence(A, -17.0, -8.6, FRONT_N, yg - 0.05, 2.25, 3.0, rev('blanco'), posts=2.1, det=2, gate=(-12.65, -11.55))
+    A.box(-12.65, -11.55, yg - 0.05, SWY, 19.52, FRONT_N, M['alb'], skip=('-y',))
+    A.poly([(-8.6, 2.66, 19.52), (-8.6, 2.66, FRONT_N), (-8.6, 3.06, FRONT_N), (-8.6, 3.06, 19.52)], rev('blanco'),
+           n=(1, 0, 0))
+    garden(D, -17.0, 12.5, -8.6, 19.52, yg, 'cesped')
+    garden(D, -8.6, 12.5, -6.75, 19.45, yg, 'picon')
+    garden(D, -17.0, -7.1, -6.75, -1.2, yg, 'cesped')
+    garden(D, -17.0, -1.2, -6.75, 2.0, yg + 0.02, 'losa_g', note=False)
+    garden(D, -8.3, 2.0, -6.75, 12.5, yg, 'picon')
+    garden(D, -17.0, 2.0, -16.3, 12.5, yg, 'hormigon', note=False)
+    CLIMB.append([-17.0, 2.3, 19.6, -12.8, 19.6])
+    wall(D, -17.1, -7.1, -16.9, 19.52, -0.05, 2.0, rev('gris'))
+    wall(D, -16.9, -7.2, -6.80, -7.0, -0.05, 1.75, rev('gris'), ends=(False, True))
+
+
+def nb_north(A, D):
+    """N1..N3: houses on the north street; we see their back facades and roofs over our house."""
+    # N2 - pale ochre, hip roof of old tiles (dark 2-storey roof behind the house in photo 01)
+    H2 = dict(box=(-3.7, 5.3, -27.8, -17.0), yf=0.1, yb=-0.5, ybs={'S': -0.05}, fl=[2.9, 2.75], mat='amarillo',
+              roof='hip', ov=0.45, pitch=0.48, rmat='teja2', plinth=('zocalo_os', 0.5),
+              ops={'S': [(1.2, 2.4, 0, 'win', dict(blind=0.5, frame='marco_m', blind_mat='persiana')),
+                         (3.4, 4.3, 0, 'door', dict(frame='marco_m', steps=[(-0.05, 0.1, 0.4)])),
+                         (5.6, 6.8, 0, 'win', dict(blind=0.25, frame='marco_m', glass='vidrio_luz')),
+                         (1.2, 2.4, 1, 'win', dict(blind=0.7, frame='marco_m')),
+                         (4.2, 5.6, 1, 'balc', dict(frame='marco_m', bal=dict(ext=0.3, dep=0.7))),
+                         (6.6, 7.8, 1, 'win', dict(blind=0.4, frame='marco_m'))],
+                   'N': [(0.8, 3.4, 0, 'garage', dict(door='garaje_m')), (4.2, 5.2, 0, 'door', dict(steps=[(-0.45, -0.2, 0.4), (-0.2, 0.1, 0.2)])),
+                         (6.2, 7.4, 0, 'win', dict(reja=True)), (1.4, 2.6, 1, 'win', dict(blind=0.5)),
+                         (4.0, 5.2, 1, 'win', dict(blind=0.3)), (6.4, 7.6, 1, 'win', dict(blind=0.6))],
+                   'E': [(4.0, 5.0, 1, 'win', dict())], 'W': [(5.0, 6.0, 1, 'win', dict())]},
+              pipes=[(5.36, -17.1), (-3.76, -17.1)])
+    house(A, H2, 2)
+    # N1 - pale yellow two storeys, flat roof with tanks + PV
+    H1 = dict(box=(6.3, 15.4, -27.8, -16.2), yf=0.1, yb=-0.5, ybs={'S': -0.05}, fl=[2.95, 2.85], mat='crema',
+              par=0.85, rmat='azotea_g', trim='blanco', plinth=('zocalo', 0.5),
+              ops={'S': [(0.8, 2.0, 0, 'win', dict(frame='marco_b', blind=0.4, blind_mat='persiana_b')),
+                         (2.8, 4.6, 0, 'balc', dict(frame='marco_b')),
+                         (5.6, 6.8, 0, 'win', dict(frame='marco_b')),
+                         (2.2, 6.4, 1, 'balc', dict(frame='marco_b', bal=dict(ext=0.4, dep=1.0))),
+                         (7.2, 8.4, 1, 'win', dict(frame='marco_b', blind=0.5, blind_mat='persiana_b'))],
+                   'N': [(0.6, 3.2, 0, 'garage', dict(door='garaje_b')), (4.0, 5.0, 0, 'door', dict(steps=[(-0.45, -0.17, 0.4), (-0.17, 0.1, 0.2)])),
+                         (6.0, 7.2, 0, 'win', dict(reja=True)), (1.2, 2.4, 1, 'win', dict(blind=0.4)),
+                         (3.8, 5.0, 1, 'win', dict()), (6.2, 7.4, 1, 'win', dict(blind=0.5))],
+                   'W': [(3.0, 4.0, 1, 'win', dict())]},
+              tanks=[(7.4, -25.5, 0.55, 1.15), (8.6, -25.5, 0.55, 1.15, 'dep_b')],
+              solar=[(11.5, -22.2, 3.0, 'pv'), (11.5, -24.0, 3.0, 'pv')], pipes=[(15.46, -16.3)])
+    house(A, H1, 2)
+    # N3 - white, single storey + roof room, tile eave to the garden
+    H3 = dict(box=(-13.8, -4.8, -27.8, -18.6), yf=0.1, yb=-0.5, ybs={'S': -0.05}, fl=[3.0], mat='blanco',
+              par=0.5, alero='S', rmat='azotea_t', plinth=('zocalo', 0.45),
+              ops={'S': [(1.0, 2.2, 0, 'win', dict(shut='contra_m', frame='marco_m')),
+                         (3.5, 4.5, 0, 'door', dict(frame='marco_m', steps=[(-0.05, 0.1, 0.4)])),
+                         (6.0, 7.2, 0, 'win', dict(shut='contra_m', frame='marco_m'))],
+                   'N': [(1.0, 2.0, 0, 'door', dict(steps=[(-0.45, -0.17, 0.4), (-0.17, 0.1, 0.2)])),
+                         (3.0, 4.2, 0, 'win', dict(reja=True)), (5.5, 8.0, 0, 'garage', dict(door='garaje_v'))]},
+              tanks=[(-12.6, -26.4, 0.5, 1.0)],
+              room=dict(box=(-11.8, -8.2, -26.6, -22.6), fl=[2.5], par=0.35, rmat='azotea_g',
+                        ops={'S': [(1.2, 2.1, 0, 'door', dict())]}))
+    house(A, H3, 2)
+    # back gardens (y = 0) up to our north wall, side walls
+    garden(D, -4.2, -17.0, 5.8, -7.15, 0.0, 'cesped')
+    garden(D, 5.8, -16.2, 16.0, -7.2, 0.0, 'cesped_seco')
+    garden(D, -14.5, -18.6, -4.2, -7.2, 0.0, 'tierra')
+    for (x, za) in ((-4.2, -17.0), (5.8, -16.2), (16.0, -16.2), (-14.5, -18.6)):
+        wall(D, x - 0.1, za, x + 0.1, -7.2 if abs(x) > 6.8 else -7.15, -0.05, 1.8, rev('gris'))
+
+
+def nb_across(A, D):
+    """houses across the street, raised on basalt retaining walls (La Laguna is hilly)."""
+    # ---- A1: opposite our gate - garage + door at the sidewalk, living floor above, balcony
+    H = dict(box=(-4.2, 5.6, FRONT_S, 38.0), yf=SWY, yb=SWY - 0.04, fl=[2.8, 2.85], mat='melocoton', par=0.8,
+             trim='blanco', plinth=('canteria', SWY + 0.55), rmat='azotea_r',
+             ops={'N': [(0.4, 3.0, 0, 'garage', dict(door='garaje_b', head=2.3)),
+                        (5.0, 6.0, 0, 'door', dict(door='puerta', steps=[(SWY - 0.03, SWY + 0.03, 0.32)], lamp=True)),
+                        (7.9, 9.0, 0, 'win', dict(reja=True, frame='marco_b', sill=1.0, blind=0.5,
+                                                  blind_mat='persiana_b')),
+                        (1.5, 2.7, 1, 'win', dict(shut='contra_v', frame='madera_v')),
+                        (4.0, 5.0, 1, 'win', dict(shut='contra_v', frame='madera_v', glass='vidrio_luz')),
+                        (5.8, 7.2, 1, 'balc', dict(frame='madera_v', bal=dict(ext=1.2, dep=0.85))),
+                        (8.0, 9.0, 1, 'win', dict(shut='contra_v', frame='madera_v'))],
+                  'W': [(3.0, 4.0, 1, 'win', dict(frame='marco_b')), (6.0, 7.2, 1, 'win', dict(frame='marco_b'))],
+                  'E': [(2.6, 3.6, 1, 'win', dict(frame='marco_b', glass='vidrio_luz2')),
+                        (5.6, 6.8, 1, 'win', dict(frame='marco_b'))],
+                  'S': [(1.5, 2.7, 1, 'win', dict()), (5.0, 6.2, 1, 'win', dict())]},
+             tanks=[(-3.0, 36.6, 0.55, 1.15), (-1.8, 36.6, 0.55, 1.15)], solar=[(2.4, 34.0, 2.0, 'termo')],
+             antenna=[(4.8, 36.8)], pipes=[(5.66, 28.6)])
+    house(A, H, 2)
+    # ---- A2: ochre single storey + roof room, raised front garden behind a basalt wall
+    yg = 2.15
+    H = dict(box=(6.6, 15.4, 32.5, 42.0), yf=yg + 0.12, yb=yg - 0.05, fl=[2.95], mat='ocre', par=0.6, trim='blanco',
+             plinth=('zocalo', yg + 0.45), rmat='azotea_g',
+             ops={'N': [(1.0, 2.3, 0, 'win', dict(blind=0.35, blind_mat='persiana_b', frame='marco_b')),
+                        (3.9, 4.9, 0, 'door', dict(steps=[(yg - 0.02, yg + 0.12, 0.35)], lamp=True)),
+                        (6.1, 7.4, 0, 'win', dict(blind=0.5, blind_mat='persiana_b', frame='marco_b')),
+                        (7.8, 8.4, 0, 'win', dict(sill=1.4, frame='marco_b'))],
+                  'W': [(3.0, 4.2, 0, 'win', dict(frame='marco_b'))]},
+             tanks=[(14.2, 40.5, 0.5, 1.0, 'dep_a')],
+             room=dict(box=(7.2, 10.6, 36.0, 40.6), fl=[2.5], par=0.35, mat='blanco', rmat='azotea_g',
+                       ops={'N': [(0.8, 1.7, 0, 'door', dict()), (2.2, 3.0, 0, 'win', dict())]},
+                       antenna=[(8.0, 40.0)]))
+    house(A, H, 2)
+    retaining(A, 5.6, 16.0, yg, gate=(7.0, 8.2), top='wall')
+    garden(D, 5.6, FRONT_S + 0.35, 16.0, 32.5, yg, 'cesped')
+    garden(D, 6.0, 42.0, 16.0, 44.0, yg, 'tierra')
+    garden(D, 5.6, 32.5, 6.6, 42.0, yg, 'picon')
+    garden(D, 15.4, 32.5, 16.0, 42.0, yg, 'hormigon', note=False)
+    # ---- A3: pale green, set back (the 'calle' camera sits above its front garden)
+    yg = 2.0
+    H = dict(box=(-13.4, -5.2, 33.0, 42.0), yf=yg + 0.12, yb=yg - 0.05, fl=[3.0], mat='verde', par=0.5, alero='N',
+             trim='blanco', plinth=('zocalo', yg + 0.45), rmat='azotea_t',
+             ops={'N': [(0.8, 2.0, 0, 'win', dict(blind=0.3, blind_mat='persiana_b')),
+                        (2.8, 4.0, 0, 'win', dict(blind=0.6, blind_mat='persiana_b')),
+                        (4.8, 5.8, 0, 'door', dict(steps=[(yg - 0.02, yg + 0.12, 0.35)], lamp=True)),
+                        (6.6, 7.8, 0, 'win', dict(blind=0.2, blind_mat='persiana_b', glass='vidrio_luz2'))]},
+             tanks=[(-12.4, 40.8, 0.5, 1.0)], solar=[(-8.0, 39.5, 2.0, 'termo')])
+    house(A, H, 2)
+    retaining(A, -14.0, -4.2, yg, gate=(-7.6, -6.6), top='fence')
+    garden(D, -14.0, FRONT_S + 0.35, -4.2, 33.0, yg, 'cesped')
+    garden(D, -14.0, 42.0, -4.5, 44.0, yg, 'tierra')
+    garden(D, -14.0, 33.0, -13.4, 42.0, yg, 'picon')
+    garden(D, -5.2, 33.0, -4.2, 42.0, yg, 'picon')
+    # ---- A4: terracotta two storeys, garage at the street
+    H = dict(box=(16.0, 25.5, FRONT_S, 37.0), yf=SWY, yb=SWY - 0.04, fl=[2.7, 2.8], mat='terracota', par=0.7,
+             trim='blanco', plinth=('zocalo_os', SWY + 0.5), rmat='azotea_g',
+             ops={'N': [(0.6, 3.2, 0, 'garage', dict(door='garaje_m')),
+                        (4.2, 5.2, 0, 'door', dict(door='puerta', lamp=True)),
+                        (6.4, 8.8, 0, 'garage', dict(door='garaje_b')),
+                        (1.0, 2.2, 1, 'win', dict(frame='marco_m', blind=0.4, blind_mat='persiana_m')),
+                        (3.4, 5.6, 1, 'balc', dict(frame='marco_m', bal=dict(ext=0.3, dep=0.6, kind='solid',
+                                                                             mat='terracota'))),
+                        (6.8, 8.0, 1, 'win', dict(frame='marco_m', blind=0.6, blind_mat='persiana_m'))],
+                  'W': [(4.0, 5.0, 1, 'win', dict())]},
+             tanks=[(24.4, 35.8, 0.55, 1.15)], solar=[(20.5, 34.0, 3.0, 'pv')])
+    house(A, H, 2)
+    # ---- A5: traditional Canarian house: basalt quoins, wooden balcony, green windows, tile roof
+    H = dict(box=(-24.0, -14.0, FRONT_S, 37.5), yf=SWY + 0.15, yb=SWY - 0.04, fl=[3.25, 3.05], mat='blanco',
+             roof='hip', ov=0.5, pitch=0.55, rmat='teja2', quoins=True, plinth=('canteria', SWY + 0.6),
+             ops={'N': [(1.0, 2.1, 0, 'win', dict(frame='madera_v', shut='contra_v', sill=0.9, head=2.3)),
+                        (3.6, 5.2, 0, 'door', dict(door='puerta', head=2.6, frame='madera_m',
+                                                   steps=[(SWY - 0.03, SWY + 0.15, 0.3)])),
+                        (6.4, 7.5, 0, 'win', dict(frame='madera_v', shut='contra_v', sill=0.9, head=2.3,
+                                                  glass='vidrio_luz2')),
+                        (8.3, 9.2, 0, 'win', dict(frame='madera_v', reja=True, sill=0.9, head=2.2)),
+                        (2.6, 3.5, 1, 'balc', dict(frame='madera_v', head=2.3,
+                                                   bal=dict(ext=1.0, dep=0.75, kind='wood', slab='madera_m'))),
+                        (4.4, 5.3, 1, 'balc', dict(frame='madera_v', head=2.3)),
+                        (7.4, 8.5, 1, 'win', dict(frame='madera_v', shut='contra_v', head=2.3))]},
+             pipes=[])
+    house(A, H, 2)
+    # ---- the corner plaza (west) with benches; trees by m_plantas (street_trees)
+    plaza(A, D)
+    # back gardens of the A row + walls between A plots
+    for (x0, x1, y) in ((-4.5, 6.0, 2.35), (16.0, 25.5, 2.45), (-24.0, -14.0, 2.3)):
+        garden(D, x0, 38.0 if x0 == -4.5 else 37.5 if x0 == -24.0 else 37.0, x1, 44.0, y, 'cesped_seco')
+    for x in (-24.0, -14.0, -4.5, 6.0, 16.0, 25.5):
+        wall(D, x - 0.1, 38.0 if x in (-4.5, 6.0) else 37.0 if x > 15 else 37.5, x + 0.1, 43.9, 1.3, 3.6, rev('gris'),
+             ends=(False, False))
+
+
+def retaining(A, x0, x1, yg, gate=None, top='wall'):
+    """basalt retaining wall along the far sidewalk (z = 28.4 .. 28.75) + white wall / iron fence."""
+    z0, z1 = FRONT_S, FRONT_S + 0.35
+    segs = [(x0, x1)] if not gate else [(x0, gate[0]), (gate[1], x1)]
+    yw = yg + 0.08
+    for (a, b) in segs:
+        A.box(a, b, SWY - 0.04, yw, z0, z1, M['basalto'], skip=('-y', '+y', '+z'), v0=SWY)
+        A.box(a - 0.02, b + 0.02, yw, yw + 0.06, z0 - 0.03, z1 + 0.02, M['alb'], skip=('-y',))
+        if top == 'wall':
+            A.box(a, b, yw + 0.06, yw + 0.72, z0 + 0.06, z1 - 0.06, rev('blanco'), skip=('-y', '+y'), v0=yw)
+            A.box(a - 0.01, b + 0.01, yw + 0.72, yw + 0.77, z0 + 0.03, z1 - 0.03, M['alb'], skip=('-y',))
+        else:
+            n = max(1, int((b - a) / 0.11))
+            for k in range(n + 1):
+                xx = a + 0.05 + (b - a - 0.1) * k / n
+                A.box(xx - 0.008, xx + 0.008, yw + 0.06, yw + 1.0, z0 + 0.17, z0 + 0.186, M['hierro'], skip=('-y', '+y'))
+            A.box(a, b, yw + 0.98, yw + 1.02, z0 + 0.15, z0 + 0.2, M['hierro'], skip=())
+    if gate:
+        a, b = gate
+        nst = 4
+        for i in range(nst):
+            y1 = SWY + (yg - SWY) * (i + 1) / nst
+            zz = z0 + 0.3 * i
+            A.box(a, b, SWY - 0.02, y1, zz, z1 + 1.0 if i == nst - 1 else zz + 0.3 + 0.02, M['alb'], skip=('-y',))
+        for (p, q) in ((a - 0.2, a), (b, b + 0.2)):
+            A.box(p, q, SWY - 0.04, yg + 1.0, z0 - 0.02, z1, rev('blanco'), skip=('-y', '+y'), v0=SWY)
+            A.box(p - 0.02, q + 0.02, yg + 1.0, yg + 1.05, z0 - 0.04, z1 + 0.02, M['alb'], skip=('-y',))
+        A.box(a, b, yg, yg + 0.95, z1 + 0.9, z1 + 0.93, M['puerta_v'], skip=())
+
+
+def plaza(A, D):
+    x0, x1, z0, z1 = BLK_X0, -24.0, FS_Z1, 43.9
+    yf = lambda z: x_sw('W', z)
+    zs = [z0, 32.0, 36.0, 40.0, z1]
+    for a, b in zip(zs[:-1], zs[1:]):
+        D.poly([(x0, yf(b), b), (x1, yf(b), b), (x1, yf(a), a), (x0, yf(a), a)], M['plaza'], n=(0, 1, 0))
+    # tree pits (alcorques) - m_plantas plants the trees (NOTES['street_trees'])
+    trees = [(-32.0, 31.5), (-27.0, 31.5), (-32.0, 39.5), (-27.0, 39.5)]
+    for (tx, tz) in trees:
+        y = yf(tz)
+        A.box(tx - 0.6, tx + 0.6, y - 0.03, y + 0.06, tz - 0.6, tz - 0.5, M['canteria'], skip=('-y',))
+        A.box(tx - 0.6, tx + 0.6, y - 0.03, y + 0.06, tz + 0.5, tz + 0.6, M['canteria'], skip=('-y',))
+        A.box(tx - 0.6, tx - 0.5, y - 0.03, y + 0.06, tz - 0.5, tz + 0.5, M['canteria'], skip=('-y',))
+        A.box(tx + 0.5, tx + 0.6, y - 0.03, y + 0.06, tz - 0.5, tz + 0.5, M['canteria'], skip=('-y',))
+        A.poly([(tx - 0.5, y + 0.01, tz + 0.5), (tx + 0.5, y + 0.01, tz + 0.5), (tx + 0.5, y + 0.01, tz - 0.5),
+                (tx - 0.5, y + 0.01, tz - 0.5)], M['tierra'], n=(0, 1, 0))
+        STREET_TREES.append([tx, round(y + 0.01, 3), tz])
+    # benches (wood slats on cast feet)
+    for (bx, bz, ry) in ((-29.5, 31.5, 0.0), (-29.5, 39.5, PI), (-34.2, 35.5, PI / 2), (-25.0, 35.5, -PI / 2)):
+        y = yf(bz) - 0.02
+        c, s_ = math.cos(ry), math.sin(ry)
+        T = lambda px, pz: (bx + px * c + pz * s_, bz - px * s_ + pz * c)
+        for k in range(3):
+            pz = -0.2 + k * 0.14
+            a, b = T(-0.9, pz - 0.05), T(0.9, pz + 0.05)
+            A.box(min(a[0], b[0]), max(a[0], b[0]), y + 0.42, y + 0.46, min(a[1], b[1]), max(a[1], b[1]), M['banco'],
+                  skip=())
+        for k in range(2):
+            pz = 0.12
+            a, b = T(-0.9, pz - 0.02), T(0.9, pz + 0.02)
+            A.box(min(a[0], b[0]), max(a[0], b[0]), y + 0.55 + k * 0.15, y + 0.65 + k * 0.15, min(a[1], b[1]),
+                  max(a[1], b[1]), M['banco'], skip=())
+        for px in (-0.75, 0.75):
+            a, b = T(px - 0.03, -0.25), T(px + 0.03, 0.15)
+            A.box(min(a[0], b[0]), max(a[0], b[0]), y, y + 0.85, min(a[1], b[1]), max(a[1], b[1]), M['hierro'],
+                  skip=('-y',))
+
+
+STREET_TREES = []
+# =============================================================================================
+# town grid: street levels (streets are flat across intersections, linear between them)
+# =============================================================================================
+XS = [-105.0, X_W, X_E, 104.0]          # N-S streets (centre x)
+ZS = [-98.0, Z_N, Z_M, Z_S, 128.0]      # E-W streets (centre z)
+EXT = (-200.0, 200.0, -195.0, 215.0)    # ground extent (x0, x1, z0, z1)
+HW = 3.0                                # road half width (generic streets)
+SWW = 1.5                               # generic sidewalk width
+# fixed intersection levels around our block: north street ~1.8 m lower, south street 1.25 m higher
+I_FIX = {(X_W, Z_M): SY, (X_E, Z_M): SY, (X_W, Z_N): -0.58, (X_E, Z_N): -0.58, (X_W, Z_S): 2.45,
+         (X_E, Z_S): 2.45}
+N_SW = -0.58 + 0.13                     # north-street sidewalk top (flat between the cross streets)
+S_SW = 2.45 + 0.13                      # south-street sidewalk top
+
+
+def Lfun(x, z):
+    return SY + 0.03 * (z - Z_M) + 0.006 * x + 0.5 * math.sin(x * 0.021 + 1.0) * math.cos(z * 0.017 - 0.4)
+
+
+def zedges(j):
+    return (RD_Z0, RD_Z1) if ZS[j] == Z_M else (ZS[j] - HW, ZS[j] + HW)
+
+
+def xedges(i):
+    return (XS[i] - HW, XS[i] + HW)
+
+
+def I(i, j):
+    return I_FIX.get((XS[i], ZS[j]), Lfun(XS[i], ZS[j]))
+
+
+def lv_ew(j, x):
+    bp = [(EXT[0], Lfun(EXT[0], ZS[j]))]
+    for i in range(len(XS)):
+        a, b = xedges(i)
+        bp += [(a, I(i, j)), (b, I(i, j))]
+    bp.append((EXT[1], Lfun(EXT[1], ZS[j])))
+    return float(np.interp(x, [p[0] for p in bp], [p[1] for p in bp]))
+
+
+def lv_ns(i, z):
+    bp = [(EXT[2], Lfun(XS[i], EXT[2]))]
+    for j in range(len(ZS)):
+        a, b = zedges(j)
+        bp += [(a, I(i, j)), (b, I(i, j))]
+    bp.append((EXT[3], Lfun(XS[i], EXT[3])))
+    return float(np.interp(z, [p[0] for p in bp], [p[1] for p in bp]))
+
+
+def roads():
+    """generic town streets (everything except our street between the cross streets)."""
+    acc = Acc('ent_calles_lejos', dens=0.02)
+    for j, zc in enumerate(ZS):
+        z0, z1 = zedges(j)
+        xs = [EXT[0], EXT[1], -150.0, 150.0]
+        for i in range(len(XS)):
+            xs += list(xedges(i))
+        xs = sorted(set(xs))
+        for a, b in zip(xs[:-1], xs[1:]):
+            if zc == Z_M and a >= X_W - HW - 1e-6 and b <= X_E + HW + 1e-6:
+                continue
+            ya, yb_ = lv_ew(j, a), lv_ew(j, b)
+            acc.poly([(a, ya, z1), (b, yb_, z1), (b, yb_, z0), (a, ya, z0)], M['asf2'], n=(0, 1, 0))
+    for i, xc in enumerate(XS):
+        x0, x1 = xedges(i)
+        zs = [EXT[2]]
+        for j in range(len(ZS)):
+            zs += list(zedges(j))
+        zs.append(EXT[3])
+        for k in range(0, len(zs) - 1, 2):
+            a, b = zs[k], zs[k + 1]
+            ya, yb_ = lv_ns(i, a), lv_ns(i, b)
+            acc.poly([(x0, yb_, b), (x1, yb_, b), (x1, ya, a), (x0, ya, a)], M['asf2'], n=(0, 1, 0))
+    acc.done()
+
+
+def strip_x(acc, x0, x1, z0, z1, yfun, mat, step=12.0, curb=None):
+    """sidewalk strip along x; yfun(x) = top level. curb=('z0'|'z1', roadfun): vertical kerb face."""
+    n = max(1, int(math.ceil((x1 - x0) / step)))
+    for k in range(n):
+        a, b = x0 + (x1 - x0) * k / n, x0 + (x1 - x0) * (k + 1) / n
+        ya, yb_ = yfun(a), yfun(b)
+        acc.poly([(a, ya, z1), (b, yb_, z1), (b, yb_, z0), (a, ya, z0)], mat, n=(0, 1, 0))
+        if curb:
+            side, rf = curb
+            zz = z0 if side == 'z0' else z1
+            acc.poly([(a, rf(a) - 0.02, zz), (b, rf(b) - 0.02, zz), (b, yb_, zz), (a, ya, zz)], M['bord'],
+                     n=(0, 0, -1 if side == 'z0' else 1), v0=0.0)
+
+
+def strip_z(acc, z0, z1, x0, x1, yfun, mat, curb=None, bps=()):
+    zs = sorted(set([z0, z1] + [b for b in bps if z0 < b < z1]))
+    for a, b in zip(zs[:-1], zs[1:]):
+        ya, yb_ = yfun(a), yfun(b)
+        acc.poly([(x0, yb_, b), (x1, yb_, b), (x1, ya, a), (x0, ya, a)], mat, n=(0, 1, 0))
+        if curb:
+            side, rf = curb
+            xx = x0 if side == 'x0' else x1
+            acc.poly([(xx, rf(a) - 0.02, a), (xx, rf(b) - 0.02, b), (xx, yb_, b), (xx, ya, a)], M['bord'],
+                     n=(-1 if side == 'x0' else 1, 0, 0), v0=0.0)
+
+
+XSW_BP = (Z_N + HW, Z_N + HW + SWW, SW_Z0, FS_Z1, Z_S - HW - SWW, Z_S - HW)
+
+
+def x_sw(side, z):
+    """cross-street sidewalk top at z (side 'W' = x -37..-35.5, 'E' = x 34..35.5): flat where it meets
+    the sidewalks of the north / our / south streets, sloped in between (kerb 6..20 cm)."""
+    return float(np.interp(z, XSW_BP, (N_SW, N_SW, SWY, SWY, S_SW, S_SW)))
+
+
+def near_perimeter():
+    """sidewalks around our block and the block across (cross streets + north / south street)."""
+    acc = Acc('ent_aceras_manzana', dens=0.06)
+    jN, jS = ZS.index(Z_N), ZS.index(Z_S)
+    xa, xb = X_W + HW, X_E - HW          # -37, 35.5
+    zN = Z_N + HW                        # -30
+    zS = Z_S - HW                        # 61.5
+    strip_x(acc, xa, xb, zN, zN + SWW, lambda x: lv_ew(jN, x) + 0.13, M['acera2'],
+            curb=('z0', lambda x: lv_ew(jN, x)))
+    strip_x(acc, xa, xb, zS - SWW, zS, lambda x: lv_ew(jS, x) + 0.13, M['acera2'],
+            curb=('z1', lambda x: lv_ew(jS, x)))
+    for (x0, x1, sd, side) in ((xa, xa + SWW, 'W', 'x0'), (xb - SWW, xb, 'E', 'x1')):
+        ii = XS.index(X_W) if sd == 'W' else XS.index(X_E)
+        f = lambda z, sd=sd: x_sw(sd, z)
+        r = lambda z, ii=ii: lv_ns(ii, z)
+        bp = XSW_BP + (RD_Z0, RD_Z1)
+        strip_z(acc, zN + SWW, CB_Z1, x0, x1, f, M['acera2'], curb=(side, r), bps=bp)
+        strip_z(acc, FC_Z0, zS - SWW, x0, x1, f, M['acera2'], curb=(side, r), bps=bp)
+    # kerb faces of the corner squares towards our street
+    for (x0, x1) in ((xa, BLK_X0), (BLK_X1, xb)):
+        acc.poly([(x0, SY - 0.02, CB_Z1), (x1, SY - 0.02, CB_Z1), (x1, SWY, CB_Z1), (x0, SWY, CB_Z1)], M['bord'],
+                 n=(0, 0, 1), v0=0.0)
+        acc.poly([(x1, SY - 0.02, FC_Z0), (x0, SY - 0.02, FC_Z0), (x0, SWY, FC_Z0), (x1, SWY, FC_Z0)], M['bord'],
+                 n=(0, 0, -1), v0=0.0)
+    acc.done()
+    # safety underlay below both near blocks (catches any slit between plot grounds)
+    u = Acc('ent_suelo_bajo', dens=0.02)
+    u.poly([(xa + SWW, -1.3, CB_Z0), (xb - SWW, -1.3, CB_Z0), (xb - SWW, -1.3, zN + SWW), (xa + SWW, -1.3, zN + SWW)],
+           M['tierra'], n=(0, 1, 0))
+    u.poly([(xa + SWW, 0.9, zS - SWW), (xb - SWW, 0.9, zS - SWW), (xb - SWW, 0.9, FS_Z1), (xa + SWW, 0.9, FS_Z1)],
+           M['tierra'], n=(0, 1, 0))
+    u.done()
+
+
 # ---------------------------------------------------------------------------------------------
+# Tier B houses (rest of the two near blocks): generated facades with real openings
+# ---------------------------------------------------------------------------------------------
+def house_b(A, box, front, yf, yb, ybs, fl, colour, rng, garage=True, shop=False, roof='flat', back_ops=True,
+            side_ops=(), det=1, rmat=None, tanks=True, skip=''):
+    x0, x1, z0, z1 = box
+    F, L = frame_side(x0, z0, x1, z1, front)
+    ops = []
+    u = 0.6
+    items = []
+    if shop:
+        items.append(('shop', min(3.6, L * 0.45)))
+    if garage and L > 7.5 and not shop:
+        items.append(('garage', 2.6))
+    items.append(('door', 1.0))
+    while sum(w for _, w in items) + 0.8 * len(items) + 1.4 < L - 1.2:
+        items.append(('win', 1.2))
+    rng.shuffle(items)
+    gap = (L - 1.2 - sum(w for _, w in items)) / max(1, len(items) - 1) if len(items) > 1 else 0
+    u = 0.6
+    for (k, w) in items:
+        o = {}
+        if k == 'win':
+            o = dict(blind=rng.choice([0.0, 0.3, 0.5, 0.7]), blind_mat=rng.choice(['persiana', 'persiana_b']))
+            if rng.random() < 0.35:
+                o['glass'] = 'vidrio_luz'
+        if k == 'garage':
+            o = dict(door=rng.choice(['garaje_b', 'garaje_m', 'garaje_v']))
+        if k == 'door':
+            o = dict(door=rng.choice(['puerta', 'puerta_v', 'puerta_n']))
+        ops.append((u, u + w, 0, k, o))
+        u += w + gap
+    for f in range(1, len(fl)):
+        nw = max(1, int((L - 1.0) / 2.6))
+        for k in range(nw):
+            uc = 0.5 + (L - 1.0) * (k + 0.5) / nw
+            o = dict(blind=rng.choice([0.0, 0.3, 0.5, 0.8]), blind_mat=rng.choice(['persiana', 'persiana_b']))
+            if rng.random() < 0.3:
+                o['glass'] = rng.choice(['vidrio_luz', 'vidrio_luz2'])
+            if rng.random() < 0.2 and L > 6:
+                ops.append((uc - 0.7, uc + 0.7, f, 'balc', dict(bal=dict(ext=0.3, dep=0.6, kind='solid',
+                                                                         mat=colour))))
+            else:
+                ops.append((uc - 0.6, uc + 0.6, f, 'win', o))
+    back = {'S': 'N', 'N': 'S', 'E': 'W', 'W': 'E'}[front]
+    allops = {front: ops}
+    if back_ops:
+        Fb, Lb = frame_side(x0, z0, x1, z1, back)
+        bo = []
+        for f in range(len(fl)):
+            for uc in (Lb * 0.28, Lb * 0.72):
+                bo.append((uc - 0.6, uc + 0.6, f, 'win', dict(blind=rng.choice([0.0, 0.4, 0.7]))))
+        allops[back] = bo
+    for s_ in side_ops:
+        Fs, Ls = frame_side(x0, z0, x1, z1, s_)
+        so = []
+        for f in range(len(fl)):
+            for k in range(max(1, int(Ls / 4.0))):
+                uc = Ls * (k + 0.5) / max(1, int(Ls / 4.0))
+                so.append((uc - 0.6, uc + 0.6, f, 'win', dict(blind=rng.choice([0.0, 0.5]))))
+        allops[s_] = so
+    ytop = yf + sum(fl)
+    H = dict(box=box, yf=yf, yb=yb, ybs=ybs, fl=fl, mat=colour, par=rng.uniform(0.45, 0.85), ops=allops,
+             rmat=rmat or rng.choice(['azotea_g', 'azotea_r', 'azotea_t', 'azotea_b']),
+             plinth=(rng.choice(['zocalo', 'zocalo_os', 'canteria']), yf + rng.uniform(0.35, 0.7))
+             if rng.random() < 0.7 else None,
+             skip=skip, roof=roof, ov=0.4, pitch=0.5, trim=rng.choice([None, 'blanco']) if colour != 'blanco' else None)
+    if tanks and roof == 'flat':
+        tx = x0 + 1.0 if rng.random() < 0.5 else x1 - 1.0
+        tz = (z0 + z1) / 2 + rng.uniform(-1.5, 1.5)
+        H['tanks'] = [(tx, tz, 0.5, 1.05, rng.choice(['dep_n', 'dep_n', 'dep_b', 'dep_a']))]
+        if rng.random() < 0.4:
+            H['solar'] = [((x0 + x1) / 2, (z0 + z1) / 2, 2.0, rng.choice(['termo', 'pv']))]
+    house(A, H, det)
+
+
+
+
+def near_rest(A, D):
+    """Tier B plots of our block and of the block across (outside the detailed neighbours)."""
+    rng = random.Random(55)
+    gw = rev('gris')
+    # ---------------- our block, street row (fronts on our sidewalk, gardens behind) -------------
+    house_b(A, (-35.5, -26.8, 8.5, FRONT_N), 'S', SWY + 0.12, -0.05, {'S': SWY - 0.04, 'W': 0.3}, [3.0, 2.8, 2.7],
+            'azul', rng, shop=True, side_ops=('W',))
+    house_b(A, (-26.2, -17.3, 10.0, FRONT_N), 'S', SWY + 0.12, -0.05, {'S': SWY - 0.04}, [2.9, 2.8], 'rosa', rng)
+    house_b(A, (17.8, 25.7, 9.5, FRONT_N), 'S', SWY + 0.1, 0.35, {'S': SWY - 0.04}, [3.1], 'salmon', rng)
+    house_b(A, (26.3, 34.0, 7.0, FRONT_N), 'S', SWY + 0.12, 0.45, {'S': SWY - 0.04, 'E': 0.5}, [2.9, 2.8], 'hueso',
+            rng, garage=False, side_ops=('E',))
+    # front walls in the gaps between the houses
+    for (a, b, h) in ((-26.8, -26.2, 2.4), (-17.3, -17.1, 2.6), (17.6, 17.8, 2.6), (25.7, 26.3, 2.4)):
+        wall(D, a, 19.45, b, FRONT_N, -0.05, SWY + h - 1.2, rev('crema'), ends=(False, False))
+    # grounds
+    garden(D, -35.5, -7.1, -26.6, 8.5, 0.0, 'tierra')
+    garden(D, -26.8, 8.5, -26.6, 19.45, 0.0, 'hormigon', note=False)
+    garden(D, -26.4, -7.1, -17.1, 10.0, 0.0, 'cesped_seco')
+    garden(D, -26.4, 10.0, -26.2, 19.45, 0.0, 'hormigon', note=False)
+    garden(D, -17.3, 10.0, -17.1, 19.45, 0.0, 'hormigon', note=False)
+    garden(D, 17.6, -7.1, 25.9, 9.5, 0.4, 'cesped')
+    garden(D, 17.6, 9.5, 17.8, 19.45, 0.4, 'hormigon', note=False)
+    garden(D, 25.7, 9.5, 25.9, 19.45, 0.4, 'hormigon', note=False)
+    garden(D, 26.1, -7.1, 33.8, 7.0, 0.5, 'tierra')
+    garden(D, 26.1, 7.0, 26.3, 19.45, 0.5, 'hormigon', note=False)
+    # plot walls
+    wall(D, -26.6, -7.1, -26.4, 19.45, -0.05, 2.0, gw, ends=(False, False))
+    wall(D, 25.9, -7.1, 26.1, 19.45, -0.05, 2.2, gw, ends=(False, False))
+    wall(D, -35.3, -7.2, -17.1, -7.0, -0.05, 1.9, gw, ends=(False, False))
+    wall(D, 17.6, -7.2, 33.8, -7.0, -0.05, 2.2, gw, ends=(False, False))
+    # walls on the cross streets (between the corner houses)
+    wall(D, -35.5, -17.5, -35.3, 8.5, -0.45, 1.9, gw, ends=(False, False))
+    wall(D, 33.8, -16.5, 34.0, 7.0, -0.45, 2.4, gw, ends=(False, False))
+    # ---------------- our block, north-street row (fronts on the north street) -------------------
+    zf = Z_N + HW + SWW            # -28.5
+    ys = N_SW
+    rows = ((-35.5, -25.0, [3.0, 2.8], 'ocre', 11.0, None, ('W',)),
+            (-24.0, -14.5, [3.0], 'blanco', 9.5, (-25.0, -24.0), ()),
+            (16.0, 24.0, [2.9, 2.8], 'verde', 10.5, (24.0, 25.0), ()),
+            (25.0, 34.0, [3.0, 2.9], 'crema', 12.0, None, ('E',)))
+    for (x0, x1, fl, col, d, pas, so) in rows:
+        house_b(A, (x0, x1, zf, zf + d), 'N', ys + 0.12, ys - 0.05, {'W': ys - 0.1, 'E': ys - 0.1, 'S': -0.05},
+                fl, col, rng, side_ops=so)
+        if pas:
+            garden(D, pas[0], zf + 0.2, pas[1], zf + d, 0.0, 'hormigon', note=False)
+            wall(D, pas[0], zf, pas[1], zf + 0.2, ys - 0.1, 1.9, rev(col), ends=(False, False))
+    garden(D, -35.3, -17.5, -25.0, -7.2, 0.0, 'cesped')
+    garden(D, -25.0, -19.0, -14.5, -7.2, 0.0, 'tierra')
+    garden(D, 16.0, -18.0, 25.0, -7.2, 0.0, 'cesped_seco')
+    garden(D, 25.0, -16.5, 33.8, -7.2, 0.0, 'tierra')
+    for (x, za) in ((-25.0, -17.5), (-14.5, -18.6), (16.0, -16.2), (25.0, -16.5)):
+        wall(D, x - 0.1, za, x + 0.1, -7.2, -0.05, 1.8, gw, ends=(False, False))
+    # detailed north plots (N1..N3, nb_north): front strips + side passages closed by gate walls
+    for (x0, x1) in ((-14.5, -4.2), (-4.2, 5.8), (5.8, 16.0)):
+        garden(D, x0, zf, x1, -28.0, ys - 0.005, 'losa_g', note=False)
+    for (a, b, zb) in ((-14.5, -13.8, -18.6), (-4.8, -4.2, -18.6), (-4.2, -3.7, -17.0), (5.3, 5.8, -17.0),
+                       (5.8, 6.3, -16.2), (15.4, 16.0, -16.2)):
+        garden(D, a, -27.8, b, zb, 0.0, 'hormigon', note=False)
+    for (a, b, c) in ((-14.5, -13.8, 'blanco'), (-4.8, -3.7, 'amarillo'), (5.3, 6.3, 'crema'), (15.4, 16.0, 'crema')):
+        wall(D, a, -28.0, b, -27.8, ys - 0.1, 1.85, rev(c), ends=(False, False))
+    # ---------------- across: corner shop house + the back row on the south street --------------
+    house_b(A, (25.5, 34.0, FRONT_S, 39.0), 'N', SWY + 0.1, SWY - 0.04, {'E': 1.2, 'S': 2.2, 'W': 1.3}, [3.0, 2.9],
+            'blanco', rng, shop=True, side_ops=('E',))
+    garden(D, 25.5, 39.0, 33.8, 44.0, 2.45, 'tierra')
+    zs = Z_S - HW - SWW            # 60
+    ys = S_SW
+    back = (((-35.5, -24.0), [3.0, 2.8], 'crema', ('W',)), ((-24.0, -13.0), [3.1], 'amarillo', ()),
+            ((-13.0, -3.0), [2.9, 2.8], 'blanco', ()), ((-3.0, 7.0), [3.0], 'rosa', ()),
+            ((7.0, 17.0), [3.0, 2.8, 2.7], 'gris', ()), ((17.0, 26.0), [2.9, 2.8], 'ocre', ()),
+            ((26.0, 34.0), [3.0], 'blanco', ('E',)))
+    dd = {}
+    for ((x0, x1), fl, col, so) in back:
+        d = rng.uniform(10.0, 13.0)
+        dd[x0] = d
+        hx0 = x0 if x0 < -30 else x0 + 0.3
+        hx1 = x1 if x1 > 30 else x1 - 0.3
+        house_b(A, (hx0, hx1, zs - d, zs), 'S', ys + 0.12, ys - 0.05, {'N': 2.4, 'W': ys - 0.4, 'E': ys - 0.4}, fl,
+                col, rng, side_ops=so)
+        garden(D, x0 if x0 > -30 else -35.3, 44.1, x1 if x1 < 30 else 33.8, zs - d, 2.6,
+               rng.choice(['cesped', 'tierra', 'cesped_seco']))
+        if hx0 > x0:
+            garden(D, x0, zs - d, hx0, zs - 0.2, 2.6, 'hormigon', note=False)
+            wall(D, x0, zs - 0.2, hx0, zs, ys - 0.1, 3.7, rev(col), ends=(False, False))
+        if hx1 < x1:
+            garden(D, hx1, zs - d, x1, zs - 0.2, 2.6, 'hormigon', note=False)
+            wall(D, hx1, zs - 0.2, x1, zs, ys - 0.1, 3.7, rev(col), ends=(False, False))
+        if x1 < 30:
+            wall(D, x1 - 0.1, 44.1, x1 + 0.1, zs - 0.2, 2.0, 4.3, gw, ends=(False, False))
+    wall(D, BLK_X0 + 0.2, 43.9, BLK_X1 - 0.2, 44.1, 1.7, 4.2, gw, ends=(False, False))
+    # cross-street walls of the across block
+    wall(D, -35.5, 43.9, -35.3, zs - dd[-35.5], 1.6, 4.2, gw, ends=(False, False))
+    wall(D, 33.8, 39.0, 34.0, zs - dd[26.0], 1.4, 4.2, gw, ends=(False, False))
+# ---------------------------------------------------------------------------------------------
+# context town: blocks of simple houses with painted window bands, parks, fields
+# ---------------------------------------------------------------------------------------------
+FAR_COLS = ['blanco', 'crema', 'ocre', 'blanco', 'verde', 'melocoton', 'amarillo', 'hueso', 'rosa', 'terracota']
+
+
+def far_mat(col):
+    k = 'far_' + col
+    if k not in M:
+        c = PAL[col]
+        M[k] = material('ent_lejos_' + col, atlas='ext', rough=0.9, base=lambda nb, c=c: _far_facade(nb, c))
+    return M[k]
+
+
+def block_type(bx0, bx1, bz0, bz1):
+    cx, cz = (bx0 + bx1) / 2, (bz0 + bz1) / 2
+    if cx < -110 and cz < -100:
+        return 'field'
+    if cx > 110 and cz < -100:
+        return 'field'
+    if -100 < cx < -45 and -95 < cz < -37:
+        return 'park'
+    if cx > 110 and cz > 130:
+        return 'mixed'
+    if cx < -110 and cz > 130:
+        return 'field'
+    return 'urban'
+
+
+def town():
+    rng = random.Random(4041)
+    gacc = Acc('ent_manzanas', dens=0.02)
+    hacc = Acc('ent_casas_lejos', dens=0.03)
+    hacc2 = Acc('ent_casas_lejos2', dens=0.02)
+    tacc = Acc('ent_arboles_lejos', dens=0.02)
+    bx = [EXT[0]] + [v for i in range(len(XS)) for v in xedges(i)] + [EXT[1]]
+    bz = [EXT[2]] + [v for j in range(len(ZS)) for v in zedges(j)] + [EXT[3]]
+    for i in range(0, len(bx), 2):
+        for j in range(0, len(bz), 2):
+            x0, x1, z0, z1 = bx[i], bx[i + 1], bz[j], bz[j + 1]
+            if x0 == X_W + HW and x1 == X_E - HW and z0 in (Z_N + HW, RD_Z1):
+                continue        # our block + the one across: built in detail
+            ii, jj = i // 2, j // 2
+
+            def corner(x, z):
+                vals = []
+                if ii - 1 >= 0 and abs(x - x0) < 1e-6:
+                    vals.append(lv_ns(ii - 1, z))
+                if ii < len(XS) and abs(x - x1) < 1e-6:
+                    vals.append(lv_ns(ii, z))
+                if jj - 1 >= 0 and abs(z - z0) < 1e-6:
+                    vals.append(lv_ew(jj - 1, x))
+                if jj < len(ZS) and abs(z - z1) < 1e-6:
+                    vals.append(lv_ew(jj, x))
+                return (max(vals) if vals else Lfun(x, z)) + 0.13
+            c00, c10, c01, c11 = corner(x0, z0), corner(x1, z0), corner(x0, z1), corner(x1, z1)
+
+            def H(x, z):
+                u, v = (x - x0) / (x1 - x0), (z - z0) / (z1 - z0)
+                return c00 * (1 - u) * (1 - v) + c10 * u * (1 - v) + c01 * (1 - u) * v + c11 * u * v
+            bt = block_type(x0, x1, z0, z1)
+            streets = {'N': jj - 1 >= 0, 'S': jj < len(ZS), 'W': ii - 1 >= 0, 'E': ii < len(XS)}
+            # plinth top (sidewalk ring + interior)
+            ix0, ix1 = x0 + (SWW if streets['W'] else 0), x1 - (SWW if streets['E'] else 0)
+            iz0, iz1 = z0 + (SWW if streets['N'] else 0), z1 - (SWW if streets['S'] else 0)
+            XL = _uniq(sorted({x0, ix0, ix1, x1}))
+            ZL = _uniq(sorted({z0, iz0, iz1, z1}))
+            inner = {'urban': 'patios', 'park': 'parque', 'field': 'campo', 'mixed': 'campo'}[bt]
+            for a in range(len(XL) - 1):
+                for b in range(len(ZL) - 1):
+                    xa, xb, za, zb = XL[a], XL[a + 1], ZL[b], ZL[b + 1]
+                    isin = ix0 - 1e-6 <= xa and xb <= ix1 + 1e-6 and iz0 - 1e-6 <= za and zb <= iz1 + 1e-6
+                    m = M[inner] if isin else M['acera2']
+                    gacc.poly([(xa, H(xa, zb), zb), (xb, H(xb, zb), zb), (xb, H(xb, za), za), (xa, H(xa, za), za)], m,
+                              n=(0, 1, 0))
+            # curb faces / outer skirts
+            for (side, p, q) in (('N', (x1, z0), (x0, z0)), ('S', (x0, z1), (x1, z1)), ('W', (x0, z0), (x0, z1)),
+                                 ('E', (x1, z1), (x1, z0))):
+                nv = {'N': (0, 0, -1), 'S': (0, 0, 1), 'W': (-1, 0, 0), 'E': (1, 0, 0)}[side]
+                if streets[side]:
+                    if side in 'NS':
+                        jr = jj - 1 if side == 'N' else jj
+                        ra, rb = lv_ew(jr, p[0]), lv_ew(jr, q[0])
+                    else:
+                        ir = ii - 1 if side == 'W' else ii
+                        ra, rb = lv_ns(ir, p[1]), lv_ns(ir, q[1])
+                    gacc.poly([(p[0], ra - 0.02, p[1]), (q[0], rb - 0.02, q[1]), (q[0], H(*q), q[1]), (p[0], H(*p), p[1])],
+                              M['bord'], n=nv, v0=0.0)
+                else:
+                    gacc.poly([(p[0], H(*p) - 8.0, p[1]), (q[0], H(*q) - 8.0, q[1]), (q[0], H(*q), q[1]),
+                               (p[0], H(*p), p[1])], M['tierra'], n=nv, v0=0.0)
+            # houses
+            dist = math.hypot((x0 + x1) / 2, (z0 + z1) / 2 - 10)
+            if bt == 'urban':
+                rows_houses(hacc if dist < 150 else hacc2, rng, ix0, ix1, iz0, iz1, H, streets, dist)
+                trees_in(tacc, rng, ix0 + 14, ix1 - 14, iz0 + 14, iz1 - 14, H, int((ix1 - ix0) * (iz1 - iz0) / 900))
+            elif bt == 'park':
+                trees_in(tacc, rng, ix0 + 3, ix1 - 3, iz0 + 3, iz1 - 3, H, int((ix1 - ix0) * (iz1 - iz0) / 160),
+                         big=True)
+                rows_houses(hacc, rng, ix0, ix1, iz0, iz1, H, {'N': False, 'S': streets['S'], 'W': False,
+                                                                'E': streets['E']}, dist, depth=(9, 12))
+            elif bt == 'mixed':
+                rows_houses(hacc2, rng, ix0, ix1, iz0, iz1, H, {k: v and k in 'NW' for k, v in streets.items()}, dist)
+                trees_in(tacc, rng, ix0 + 20, ix1 - 20, iz0 + 20, iz1 - 20, H, 14)
+            else:
+                for k in range(3):
+                    fx, fz = rng.uniform(ix0 + 15, ix1 - 15), rng.uniform(iz0 + 15, iz1 - 15)
+                    far_house(hacc2, rng, fx - 5, fx + 5, fz - 4, fz + 4, H(fx, fz), rng.choice([1, 2]), 'S',
+                              parapet=False)
+                trees_in(tacc, rng, ix0 + 5, ix1 - 5, iz0 + 5, iz1 - 5, H, 22, rows=True)
+    gacc.done()
+    hacc.done()
+    hacc2.done()
+    tacc.done()
+
+
+def far_house(acc, rng, x0, x1, z0, z1, yg, floors, front, parapet=True, col=None, hside=(True, True), nb=None):
+    """box house: walls with the window-band material (UV v from the ground floor), roof deck with
+    a parapet ring; nb=(h_left, h_right) heights of row neighbours -> only exposed side strips."""
+    col = col or rng.choice(FAR_COLS)
+    fm = far_mat(col)
+    yb = yg - 0.6
+    ht = yg + floors * 3.0 + (0.2 if floors > 1 else 0.35)
+    par = 0.6 if parapet else 0.0
+    yt = ht + par
+    F = {}
+    for side in 'SNEW':
+        Fr, L = frame_side(x0, z0, x1, z1, side)
+        F[side] = (Fr, L)
+    roof_kind = 'flat'
+    if floors <= 2 and rng.random() < 0.22:
+        roof_kind = 'hip'
+        yt = ht
+    for side, (Fr, L) in F.items():
+        lo = yb
+        if nb is not None and side in nb:
+            hn = nb[side]
+            if hn is None:
+                lo = yb
+            elif hn >= yt - 0.05:
+                continue
+            else:
+                lo = max(yb, hn)
+        uo = rng.uniform(0, 3.1)
+        acc.poly([Fr.p(0, lo), Fr.p(L, lo), Fr.p(L, yt), Fr.p(0, yt)], fm,
+                 uvs=[(uo, lo - yg), (uo + L, lo - yg), (uo + L, yt - yg), (uo, yt - yg)], n=Fr.n3())
+    if roof_kind == 'hip':
+        hip_roof(acc, x0, x1, z0, z1, ht, 0.3, 0.5, M['teja'], fm)
+        return yt
+    rm = M[rng.choice(['azotea_g', 'azotea_r', 'azotea_t', 'azotea_b', 'azotea_g'])]
+    if parapet:
+        pt = 0.2
+        a0, a1, b0, b1 = x0 + pt, x1 - pt, z0 + pt, z1 - pt
+        acc.poly([(a0, ht, b1), (a1, ht, b1), (a1, ht, b0), (a0, ht, b0)], rm, n=(0, 1, 0))
+        for (p, q, nn) in (((a0, b1), (a1, b1), (0, 0, -1)), ((a1, b0), (a0, b0), (0, 0, 1)),
+                           ((a1, b1), (a1, b0), (-1, 0, 0)), ((a0, b0), (a0, b1), (1, 0, 0))):
+            acc.poly([(p[0], ht, p[1]), (q[0], ht, q[1]), (q[0], yt, q[1]), (p[0], yt, p[1])], fm, n=nn,
+                     uvs=[(0, 0), (1, 0), (1, 0.1), (0, 0.1)])
+        for (p, q, r, s) in (((x0, z1), (x1, z1), (a1, b1), (a0, b1)), ((x1, z0), (x0, z0), (a0, b0), (a1, b0)),
+                             ((x1, z1), (x1, z0), (a1, b0), (a1, b1)), ((x0, z0), (x0, z1), (a0, b1), (a0, b0))):
+            acc.poly([(p[0], yt, p[1]), (q[0], yt, q[1]), (r[0], yt, r[1]), (s[0], yt, s[1])], M['alb'], n=(0, 1, 0))
+    else:
+        acc.poly([(x0, yt, z1), (x1, yt, z1), (x1, yt, z0), (x0, yt, z0)], rm, n=(0, 1, 0))
+    if rng.random() < 0.45:
+        tx, tz = rng.uniform(x0 + 1, x1 - 1), rng.uniform(z0 + 1, z1 - 1)
+        r = 0.5
+        acc.lathe([(r, 0.0), (r, 1.0), (0.0, 1.08)], M[rng.choice(['dep_n', 'dep_n', 'dep_b'])], (tx, ht, tz),
+                  axis='y', n=6)
+    return yt
+
+
+def rows_houses(acc, rng, ix0, ix1, iz0, iz1, H, streets, dist, depth=(9.0, 13.0)):
+    par = dist < 125
+    W, D_ = ix1 - ix0, iz1 - iz0
+    dN = rng.uniform(*depth) if streets['N'] else 0.0
+    dS = rng.uniform(*depth) if streets['S'] else 0.0
+    dN, dS = min(dN, D_ * 0.45), min(dS, D_ * 0.45)
+
+    def row(axis, a0, a1, c0, c1, front):
+        u = a0
+        prev = None
+        hs = []
+        while u < a1 - 3.0:
+            w = rng.uniform(6.5, 12.5)
+            if a1 - (u + w) < 5.0:
+                w = a1 - u
+            if rng.random() < 0.07:
+                u += w
+                prev = None
+                continue
+            floors = rng.choices([1, 2, 3], [0.3, 0.55, 0.15])[0]
+            if axis == 'x':
+                bx0_, bx1_, bz0_, bz1_ = u, u + w, c0, c1
+            else:
+                bx0_, bx1_, bz0_, bz1_ = c0, c1, u, u + w
+            yg = min(H(bx0_, bz0_), H(bx1_, bz0_), H(bx0_, bz1_), H(bx1_, bz1_))
+            hs.append((bx0_, bx1_, bz0_, bz1_, yg, floors))
+            u += w
+        # neighbour heights for exposed side strips
+        tops = [h[4] + h[5] * 3.0 + (0.2 if h[5] > 1 else 0.35) + (0.6 if par else 0.0) for h in hs]
+        for k, (bx0_, bx1_, bz0_, bz1_, yg, floors) in enumerate(hs):
+            nbh = {}
+            if axis == 'x':
+                lk, rk = ('W', 'E')
+                touch_l = k > 0 and abs(hs[k - 1][1] - bx0_) < 1e-6
+                touch_r = k < len(hs) - 1 and abs(hs[k + 1][0] - bx1_) < 1e-6
+            else:
+                lk, rk = ('N', 'S')
+                touch_l = k > 0 and abs(hs[k - 1][3] - bz0_) < 1e-6
+                touch_r = k < len(hs) - 1 and abs(hs[k + 1][2] - bz1_) < 1e-6
+            if touch_l:
+                nbh[lk] = tops[k - 1]
+            if touch_r:
+                nbh[rk] = tops[k + 1]
+            far_house(acc, rng, bx0_, bx1_, bz0_, bz1_, yg, floors, front, parapet=par, nb=nbh)
+    if streets['N']:
+        row('x', ix0, ix1, iz0, iz0 + dN, 'N')
+    if streets['S']:
+        row('x', ix0, ix1, iz1 - dS, iz1, 'S')
+    dW = rng.uniform(*depth) if streets['W'] else 0.0
+    dE = rng.uniform(*depth) if streets['E'] else 0.0
+    if streets['W']:
+        row('z', iz0 + dN + 0.5, iz1 - dS - 0.5, ix0, ix0 + dW, 'W')
+    if streets['E']:
+        row('z', iz0 + dN + 0.5, iz1 - dS - 0.5, ix1 - dE, ix1, 'E')
+
+
+ICO = None
+
+
+def _ico():
+    t = (1 + 5 ** 0.5) / 2
+    vs = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t),
+          (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
+    L = math.sqrt(1 + t * t)
+    vs = [(a / L, b / L, c / L) for a, b, c in vs]
+    fs = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6),
+          (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10),
+          (8, 6, 7), (9, 8, 1)]
+    return vs, fs
+
+
+def far_tree(acc, rng, x, y, z, r, h):
+    vs, fs = _ico()
+    jit = [(rng.uniform(0.85, 1.15)) for _ in vs]
+    P = [(x + a * r * j, y + h * 0.55 + b * h * 0.5 * j, z + c * r * j) for (a, b, c), j in zip(vs, jit)]
+    m = M['arbol'] if rng.random() < 0.7 else M['arbol2']
+    for f in fs:
+        pts = [P[i] for i in f]
+        cx_ = sum(p[0] for p in pts) / 3 - x
+        cy_ = sum(p[1] for p in pts) / 3 - (y + h * 0.55)
+        cz_ = sum(p[2] for p in pts) / 3 - z
+        acc.poly(pts, m, n=(cx_, cy_, cz_))
+    acc.box(x - 0.15, x + 0.15, y - 0.2, y + h * 0.3, z - 0.15, z + 0.15, M['poste'], skip=('-y', '+y'))
+
+
+def trees_in(acc, rng, x0, x1, z0, z1, H, n, big=False, rows=False):
+    if x1 - x0 < 2 or z1 - z0 < 2 or n <= 0:
+        return
+    for k in range(n):
+        if rows:
+            zz = z0 + (z1 - z0) * (k % 4 + 0.5) / 4
+            x, z = rng.uniform(x0, x1), zz + rng.uniform(-1, 1)
+        else:
+            x, z = rng.uniform(x0, x1), rng.uniform(z0, z1)
+        r = rng.uniform(2.5, 4.5) if big else rng.uniform(1.8, 3.4)
+        far_tree(acc, rng, x, H(x, z), z, r, r * rng.uniform(1.6, 2.2))
+
+
+def make_ctx_mats():
+    mt = lambda key, name, **kw: M.__setitem__(key, material('ent_' + name, atlas='ext', **kw))
+    mt('acera2', 'acera_lejos', base=lambda nb: _paving(nb, '#aca79d', 0.4, 0.4, '#7c776d'), rough=0.85)
+    mt('patios', 'patios', rough=0.95, base=lambda nb: nb.ramp(nb.noise(nb.pos(), 0.08, 4, 0.6),
+                                                                [(0.0, '#5b6a3a'), (0.35, '#7d7650'),
+                                                                 (0.55, '#9b9583'), (0.75, '#6e7a45'),
+                                                                 (1.0, '#8a6f55')]))
+    mt('parque', 'parque', rough=0.95, base=lambda nb: _lawn(nb, '#4f6a2f', '#768f45', 0.35))
+    mt('campo', 'campo', rough=0.95, base=_fields)
+    mt('arbol', 'arbol_lejos', rough=0.9, base=lambda nb: nb.mix(nb.maprange(nrm_up(nb), -0.5, 0.9), '#2c3d1f',
+                                                                 '#5c7536'))
+    mt('arbol2', 'arbol_lejos2', rough=0.9, base=lambda nb: nb.mix(nb.maprange(nrm_up(nb), -0.5, 0.9), '#34452a',
+                                                                   '#6f7c45'))
+    mt('tubo', 'bajante', base=lambda nb: _plastic(nb, '#8c8b86', 0.3), rough=0.5)
+
+
+def _fields(nb):
+    """La Vega farmland: parcels of crops / ploughed soil / dry grass with furrows."""
+    p = nb.pos()
+    uv = nb.uv()
+    cell = nb.voronoi(nb.math_v(p, (1.0, 0.6, 1.0), 'MULTIPLY'), 0.028, 0.8, out='Color')
+    c = nb.ramp(nb.sep(cell)[0], [(0.0, '#5f7434'), (0.25, '#7b6b4a'), (0.45, '#a29563'), (0.65, '#566d2e'),
+                                  (0.82, '#8a7350'), (1.0, '#6f8a3c')], 'CONSTANT')
+    fur = nb.wave(p, 0.9, 0.0, 0.0, 'BANDS', 'X')
+    c = nb.mix(nb.maprange(fur, 0.3, 0.7, 0.0, 0.18), c, '#3f3a2c')
+    edge = nb.voronoi(nb.math_v(p, (1.0, 0.6, 1.0), 'MULTIPLY'), 0.028, 0.8, feature='DISTANCE_TO_EDGE')
+    c = nb.mix(nb.maprange(edge, 0.03, 0.0, 0.0, 0.8), c, '#46552b')
+    return nb.mix(nb.maprange(nb.noise(p, 0.05, 3), 0.4, 0.7, 0.0, 0.3), c, '#8f8a6a')
+# =============================================================================================
+# build
+# =============================================================================================
 def build():
     lib.seed(91)
     RNG.seed(2718)
+    M.clear()
+    del GARDENS[:], CLIMB[:], STREET_TREES[:]
     make_mats()
+    make_nb_mats()
+    make_ctx_mats()
+    # --- our street
     street()
     car()
     farola(LAMP[0], LAMP[1], light=True, watts=110.0, name='ent_farola')
     farola(-22.0, 27.05, light=True, watts=90.0, name='ent_farola_b')
     farola(30.4, 20.25, light=True, watts=90.0, name='ent_farola_c')
     furniture()
+    # --- neighbours: detailed (Tier A) and generated (Tier B)
+    A = Acc('ent_vecinos', dens=0.25)            # E1 / W1, seen over our side walls
+    A2 = Acc('ent_vecinos_2', dens=0.13)         # north + across
+    D = Acc('ent_vecinos_suelo', dens=0.1)
+    nb_east1(A, D)
+    nb_west1(A, D)
+    nb_north(A2, D)
+    nb_across(A2, D)
+    B = Acc('ent_vecinos_b', dens=0.07)
+    DB = Acc('ent_vecinos_b_suelo', dens=0.05)
+    near_rest(B, DB)
+    for acc in (A, A2, D, B, DB):
+        acc.done()
+    # --- the town around
+    near_perimeter()
+    roads()
+    town()
     lib.NOTES['calle'] = {'road_y': SY, 'sidewalk_y': SWY, 'road_z': [RD_Z0, RD_Z1],
                           'sidewalk_z': [SW_Z0, SW_Z1], 'far_sidewalk_z': [FS_Z0, FS_Z1]}
+    lib.NOTES['neighbour_gardens'] = [list(g) for g in GARDENS]
+    lib.NOTES['street_trees'] = [list(t) for t in STREET_TREES]
+    lib.NOTES['wall_climbers'] = [list(c) for c in CLIMB]

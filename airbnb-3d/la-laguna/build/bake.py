@@ -282,6 +282,21 @@ def np2img(arr, name):
     return img
 
 
+# Interior lamps are on by day too, as in the listing photos (and window light alone is noisy to bake).
+DAY_LIGHTS = os.environ.get('DAY_LIGHTS', '1') == '1'
+
+
+def in_house_web(x, y, z):
+    return -3.75 < x < 3.75 and -6.55 < z < 2.05 and y < 3.2
+
+
+def lamp_moods(moods, inside):
+    s = set(m for m in moods.split(',') if m) if isinstance(moods, str) else set(moods)
+    if DAY_LIGHTS and inside and s & {'tarde', 'noche'}:
+        s.add('dia')
+    return s
+
+
 def set_visibility_for_bake(mood=None):
     """glass/caps invisible; lights per mood; emissive switches per mood."""
     for ob in bpy.context.scene.objects:
@@ -289,14 +304,16 @@ def set_visibility_for_bake(mood=None):
         if k in ('glass', 'cap'):
             ob.hide_render = True
         if ob.type == 'LIGHT' and 'moods' in ob and mood is not None:
-            ob.hide_render = mood not in ob['moods'].split(',')
+            p = ob.matrix_world.translation
+            ob.hide_render = mood not in lamp_moods(ob['moods'], in_house_web(p.x, p.z, -p.y))
     if mood is not None:
         for m in bpy.data.materials:
             if not m.node_tree:
                 continue
             nd = m.node_tree.nodes.get('mood_emit')
             if nd is not None:
-                nd.outputs[0].default_value = 1.0 if mood in m.get('emit_moods', '').split(',') else 0.0
+                on = mood in lamp_moods(m.get('emit_moods', ''), m.get('atlas') == 'int')
+                nd.outputs[0].default_value = 1.0 if on else 0.0
 
 
 def denoise(color, normal=None, albedo=None, hdr=True):
@@ -408,7 +425,7 @@ def bake_atlases(q, moods, amb):
             irr_d = denoise(irr, nrm, np.clip(alb_l, 0.02, 1.0))
             log('  denoise %.1fs' % (time.time() - t))
             np.save(os.path.join(CACHE, 'irr_%s_%s.npy' % (atlas, mood)), irr_d.astype(np.float16))
-            if any(mood in (m.get('emit_moods', '') or '').split(',') for o in objs for m in o.data.materials if m):
+            if any(mood in lamp_moods(m.get('emit_moods', '') or '', m.get('atlas') == 'int') for o in objs for m in o.data.materials if m):
                 img = new_img('emi_%s_%s' % (atlas, mood), q['res_a'])
                 run_bake(objs, 'EMIT', img, q['spp_a'], q['margin'])
                 np.save(os.path.join(CACHE, 'emi_%s_%s.npy' % (atlas, mood)), img2np(img).astype(np.float16))
@@ -620,7 +637,8 @@ def export(moods, amb):
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, 'geo.bin'), 'wb') as f:
         f.write(B.bytes())
-    man = dict(version=1, moods=moods, meshes=meshes, glows=lib.GLOWS, notes=lib.NOTES,
+    glows = [dict(g, m=sorted(lamp_moods(g['m'], in_house_web(*g['p'])))) for g in lib.GLOWS]
+    man = dict(version=1, moods=moods, meshes=meshes, glows=glows, notes=lib.NOTES,
                atlas_fmt=dict(v=2, K=LOG_K),
                atlases={a: dict(alb='%s-alb.webp' % a, irr={m: '%s-%s.webp' % (a, m) for m in moods}) for a in ATLASES},
                veg_tex=('hojas.webp' if os.path.exists(os.path.join(OUT, 'hojas.webp')) else None),
