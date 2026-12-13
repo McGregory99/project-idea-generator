@@ -44,12 +44,14 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset
 body.eye #tags{opacity:0}
 body.eye #tags *{pointer-events:none!important}
 .tag{position:absolute;left:0;top:0;width:0;height:0;border:0;padding:0;background:none;cursor:pointer;pointer-events:none;transition:opacity .3s;--k:0}
-.tag .p{position:absolute;bottom:25px;left:0;transform:translate(-50%,calc(var(--k)*-1px));display:flex;align-items:center;gap:7px;white-space:nowrap;background:var(--solid);color:var(--ink);border-radius:999px;padding:6px 12px 6px 9px;font-size:13px;font-weight:700;box-shadow:0 4px 14px rgba(15,20,35,.26);transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .2s;pointer-events:auto}
+.tag .p{position:absolute;bottom:25px;left:0;transform:translate(calc(-50% + var(--dx,0)*1px),calc(var(--k)*-1px));display:flex;align-items:center;gap:7px;white-space:nowrap;background:var(--solid);color:var(--ink);border-radius:999px;padding:6px 12px 6px 9px;font-size:13px;font-weight:700;box-shadow:0 4px 14px rgba(15,20,35,.26);transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .2s;pointer-events:auto}
 .tag .p::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ink)}
 .tag .s{position:absolute;left:-.75px;bottom:5px;width:1.5px;height:20px;transform-origin:50% 100%;transform:scaleY(calc(1 + var(--k)/20));background:rgba(255,255,255,.95);box-shadow:0 0 3px rgba(0,0,0,.35);transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .2s}
 .tag .d{position:absolute;left:-4.5px;top:-4.5px;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(29,26,23,.78),0 1px 4px rgba(0,0,0,.3);pointer-events:auto}
 .tag .d::after{content:"";position:absolute;inset:-12px;border-radius:50%}
-.tag:hover .p{transform:translate(-50%,calc(var(--k)*-1px)) scale(1.06)}
+.tag:hover .p{transform:translate(calc(-50% + var(--dx,0)*1px),calc(var(--k)*-1px)) scale(1.06)}
+.tag.dn .p{bottom:auto;top:12px;transform:translate(calc(-50% + var(--dx,0)*1px),0)}.tag.dn:hover .p{transform:translate(calc(-50% + var(--dx,0)*1px),0) scale(1.06)}
+.tag.dn .s{bottom:auto;top:5px;height:7px;transform:none}
 .tag.in .p{background:#fff8f1}
 .tag.on .p{background:var(--ink);color:#fff}.tag.on .p::before{background:#ffb183}
 .tag.mini .p,.tag.mini .s{opacity:0;pointer-events:none}
@@ -187,10 +189,10 @@ const ZONES=[
  {id:'entrada',n:'Entrada iluminada',a:[3.6,2.15,17.1],c:[-.4,5,9.8],t:[3.4,1.2,17],e:[3.6,2.8,19.1,1.2,.7,9.5],ph:['03','01','20'],d:'Desde la calle se baja al jardín por una escalera de madera con barandillas iluminadas. La entrada es independiente.',am:['Entrada privada','Cerradura inteligente','Camino iluminado']},
  {id:'jardin',n:'Jardín',a:[-3.4,1,12.8],c:[-2.6,10,25.5],t:[-.6,.4,11.6],e:[3.5,1.6,15.3,-2,1.1,4.6],ph:['26','13'],d:'Césped privado con palmeras, cicas, un limonero y bancos de madera para estar al aire libre.',am:['Patio trasero','Vistas al jardín','Mobiliario exterior']},
  {id:'porche',n:'Porche comedor',a:[-1,1.9,4.15],c:[-.5,4.3,13.6],t:[-1.8,1.1,3.8],e:[2.2,1.65,4.7,-1.5,1.15,2.1],ph:['14','16','19','35','23'],d:'Porche cubierto con arcos, de uso del apartamento. Mesa de madera para comer fuera y toldos enrollables.',am:['Comedor al aire libre','Patio o balcón']},
- {id:'mimbre',n:'Rincón de mimbre',a:[-2.6,1.7,3.5],c:[-10.5,5.5,11],t:[-2.4,.9,3.5],e:[.5,1.6,3.4,-2.9,.75,3.5],ph:['34','10','09'],d:'Butacas de mimbre con mesa de cristal al fondo del porche, resguardadas por los toldos enrollables.',am:['Mobiliario exterior']},
+ {id:'mimbre',n:'Rincón de mimbre',a:[-2.6,1.7,3.5],c:[-10.5,5.5,11],t:[-2.4,.9,3.5],e:[1.3,1.6,4.2,-2.9,.85,3.9],ph:['34','10','09'],d:'Butacas de mimbre con mesa de cristal al fondo del porche, resguardadas por los toldos enrollables.',am:['Mobiliario exterior']},
  {id:'salon',n:'Salón-cocina',in:1,a:[-1.6,1.5,-.6],c:[4.6,13.5,8.4],t:[-1.6,0,-.6],e:[-1.4,1.65,1.55,-2.4,1.15,-2.6],ph:['15','21','27','28','31'],d:'Espacio abierto con cocina equipada, mesa de comedor, sofá y televisión.',am:['Cocina','Frigorífico y congelador','Microondas','Lavadora','Wifi','Televisión']},
- {id:'pasillo',n:'Pasillo',in:1,a:[-1.7,1.5,-4.25],c:[.6,13.5,.8],t:[-1.6,0,-4.4],e:[-.9,1.62,-3.9,-2.1,1.2,-4.95],ph:['08','36'],d:'Pasillo con espejo de cuerpo entero que une el salón con el baño y el dormitorio.',am:[]},
- {id:'bano',n:'Baño',in:1,a:[-1,1.5,-5.65],c:[.9,13.5,-1.3],t:[-1,0,-5.6],e:[-1.2,1.65,-4.85,-1.6,1,-6.2],ph:['06','05'],d:'Baño completo con columna de ducha.',am:['Agua caliente','Secador de pelo','Champú','Gel de ducha']},
+ {id:'pasillo',n:'Pasillo',in:1,a:[-1.7,1.5,-4.25],c:[.6,13.5,.8],t:[-1.6,0,-4.4],e:[-.2,1.6,-4.1,-2.6,1.45,-5.2],ph:['08','36'],d:'Pasillo con espejo de cuerpo entero que une el salón con el baño y el dormitorio.',am:[]},
+ {id:'bano',n:'Baño',in:1,a:[-1,1.5,-5.65],c:[.9,13.5,-1.3],t:[-1,0,-5.6],e:[-1.15,1.65,-4.85,-1.3,1,-6.3],ph:['06','05'],d:'Baño completo con columna de ducha.',am:['Agua caliente','Secador de pelo','Champú','Gel de ducha']},
  {id:'dormitorio',n:'Dormitorio',in:1,a:[1.95,1.5,-3.9],c:[8.4,11.8,.6],t:[1.9,0,-4.2],e:[3.2,1.7,-1.95,1.4,.85,-6],ph:['04','24','29'],d:'Cama de matrimonio grande, armario de madera y persianas opacas.',am:['Cama de matrimonio grande','Ropa de cama','Persianas o cortinas opacas','Espacio para guardar la ropa']},
  {id:'interior',n:'Interior',a:[-.6,3.85,-2.4],c:[7,17.5,10.5],t:[0,0,-2.2]}
 ];
@@ -219,20 +221,27 @@ vec3 aces(vec3 c,float ex){c*=ex/.6;c=mat3(vec3(.59719,.07600,.02840),vec3(.3545
 vec3 toSRGB(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
 uniform float fl;
 vec3 grade(vec3 c,vec3 tint,float ex,float sat){c=aces(c*tint,ex);c=c*(1.-fl)+fl;float y=dot(c,vec3(.2126,.7152,.0722));return toSRGB(clamp(y+(c-y)*sat,0.,1.));}`;
+const GL_COV=`
+uniform float pl;
+float covz(vec3 w){float ih=step(abs(w.x),3.75)*step(-6.55,w.z)*step(w.z,2.05)*(1.-step(.36,w.x)*step(-1.56,w.z));
+ return (1.-smoothstep(3.5,3.62,abs(w.x)))*(1.-smoothstep(5.1,5.22,w.z))*smoothstep(-1.65,-1.5,w.z)*step(w.y,3.)*(1.-ih);}`;
 const GL_FOG=`
 uniform vec3 fogC;uniform vec4 fogR;uniform vec2 cen;
 vec3 fogit(vec3 c,vec3 w,float d){float r=length(w.xz-cen);float f=max(smoothstep(fogR.x,fogR.y,d)*.65,smoothstep(fogR.z,fogR.w,r));return mix(c,fogC,f);}`;
 const U=()=>({fogC:{value:new THREE.Vector3(.8,.85,.9)},fogR:{value:new THREE.Vector4(60,400,120,260)},cen:{value:new THREE.Vector2(0,8)}});
-const FOG={fogC:null,fogR:null,cen:null,fl:{value:.008}};{const u=U();Object.assign(FOG,u)}  // shared uniform objects
+const FOG={fogC:null,fogR:null,cen:null,fl:{value:.008},pl:{value:0}};{const u=U();Object.assign(FOG,u)}  // shared uniform objects
 
 const atlasVS=`varying vec2 vUv;varying vec3 vW;varying float vD;
 void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 mv=viewMatrix*w;vD=-mv.z;gl_Position=projectionMatrix*mv;}`;
-const atlasFS=`uniform sampler2D alb,iA,iB;uniform float k,op,sA,sB,ex,sat,LK,LL;uniform vec3 tint,wb;varying vec2 vUv;varying vec3 vW;varying float vD;${GL_ACES}${GL_FOG}
+const atlasFS=`uniform sampler2D alb,iA,iB;uniform float k,op,sA,sB,ex,sat,LK,LL;uniform vec3 tint,wb;varying vec2 vUv;varying vec3 vW;varying float vD;${GL_ACES}${GL_FOG}${GL_COV}
 vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
 vec3 dec(vec3 v,float s){return s*(exp2(v*LL)-1.)/LK;}
+float lawnD(){float lawn=step(abs(vW.y-.026),.008)*step(-5.85,vW.x)*step(vW.x,4.56)*step(7.7,vW.z)*step(vW.z,19.5);
+ if(lawn<.5)return 1.;vec2 q=vW.xz*vec2(150.,38.);float n=fract(sin(dot(floor(q),vec2(12.9898,78.233)))*43758.5);
+ float f=smoothstep(9.,2.,vD)*(1.-smoothstep(.4,1.,fwidth(q.x)));return mix(1.,.74+.46*n,f);}
 void main(){vec3 L=mix(dec(texture2D(iA,vUv).rgb,sA),dec(texture2D(iB,vUv).rgb,sB),k)*wb;
- gl_FragColor=vec4(fogit(grade(${SRGB_HW?'':'lin'}(texture2D(alb,vUv).rgb)*L,tint,ex,sat),vW,vD),op);}`;
-function atlasMat(){return new THREE.ShaderMaterial({uniforms:{alb:{value:null},iA:{value:null},iB:{value:null},sA:{value:1},sB:{value:1},k:{value:0},op:{value:1},ex:{value:1},sat:{value:1},tint:{value:new THREE.Vector3(1,1,1)},wb:{value:new THREE.Vector3(1,1,1)},LK:{value:512},LL:{value:Math.log2(513)},...FOG},vertexShader:atlasVS,fragmentShader:atlasFS})}
+ gl_FragColor=vec4(fogit(grade(${SRGB_HW?'':'lin'}(texture2D(alb,vUv).rgb)*L*lawnD(),tint,ex*exp2(pl*covz(vW)),sat),vW,vD),op);}`;
+function atlasMat(){return new THREE.ShaderMaterial({uniforms:{alb:{value:null},iA:{value:null},iB:{value:null},sA:{value:1},sB:{value:1},k:{value:0},op:{value:1},ex:{value:1},sat:{value:1},tint:{value:new THREE.Vector3(1,1,1)},wb:{value:new THREE.Vector3(1,1,1)},LK:{value:512},LL:{value:Math.log2(513)},...FOG},vertexShader:atlasVS,fragmentShader:atlasFS,extensions:{derivatives:true}})}
 
 const vegVS=`attribute vec3 alb;attribute vec3 i0;attribute vec3 i1;attribute vec3 i2;attribute float wind;attribute float tex;attribute float inn;
 uniform vec3 w;uniform float time,windA,irrK,hasInn;varying vec3 vA;varying vec3 vI;varying vec3 vW;varying float vD;varying vec2 vUv;varying float vTex;varying float vIn;
@@ -241,9 +250,9 @@ void main(){vA=pow(alb,vec3(2.2));vI=irrK>0.?8.*(w.x*(exp2(i0*log2(1.+irrK))-1.)
  p.x+=s*(.05*sin(time*1.6+p.x*.8+p.z*.5)+.025*sin(time*3.7+p.y*2.1));p.z+=s*(.04*cos(time*1.3+p.z*.9)+.02*sin(time*4.1+p.x*1.7));p.y+=s*.015*sin(time*2.3+p.x);
  vW=p.xyz;vIn=hasInn>.5?inn:step(-3.75,p.x)*step(p.x,3.75)*step(-6.55,p.z)*step(p.z,2.05)*step(p.y,3.)*(1.-step(.36,p.x)*step(-1.56,p.z));
  vec4 mv=viewMatrix*p;vD=-mv.z;gl_Position=projectionMatrix*mv;}`;
-const vegFS=`uniform sampler2D map;uniform float useMap,op;uniform vec3 tint,wbE,wbI;uniform vec2 ex;uniform float sat;varying vec3 vA;varying vec3 vI;varying vec3 vW;varying float vD;varying vec2 vUv;varying float vTex;varying float vIn;${GL_ACES}${GL_FOG}
+const vegFS=`uniform sampler2D map;uniform float useMap,op;uniform vec3 tint,wbE,wbI;uniform vec2 ex;uniform float sat;varying vec3 vA;varying vec3 vI;varying vec3 vW;varying float vD;varying vec2 vUv;varying float vTex;varying float vIn;${GL_ACES}${GL_FOG}${GL_COV}
 void main(){vec3 a=vA;if(useMap>.5&&vTex>.5){vec4 t=texture2D(map,vUv);if(t.a<.45)discard;a=${SRGB_HW?'t.rgb':'pow(t.rgb,vec3(2.2))'};}
- gl_FragColor=vec4(fogit(grade(a*vI*mix(wbE,wbI,vIn),tint,mix(ex.x,ex.y,vIn),sat),vW,vD),op);}`;
+ gl_FragColor=vec4(fogit(grade(a*vI*mix(wbE,wbI,vIn),tint,mix(ex.x*exp2(pl*covz(vW)),ex.y,vIn),sat),vW,vD),op);}`;
 
 const glassVS=`varying vec3 vW;varying float vD;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 mv=viewMatrix*w;vD=-mv.z;gl_Position=projectionMatrix*mv;}`;
 const glassFS=`uniform sampler2D pA,pB;uniform float pk,op,yaw;uniform vec3 tint;uniform vec2 ex;uniform float sat;varying vec3 vW;varying float vD;${GL_FOG}
@@ -350,24 +359,26 @@ async function setMood(k,instant){if(!MOODS.includes(k))k='dia';if(k===mood&&mT>
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{act();setMood(b.dataset.t)}));
 
 /* ============ exposure: baked per-atlas values for the model view, metered like a camera at eye level ============ */
-let eyeW=0,evEye=0,evEyeT=0,meterN=0;const MW=40,MH=24,mrt=new THREE.WebGLRenderTarget(MW,MH),mpx=new Uint8Array(MW*MH*4);
+let eyeW=0,evEye=0,evEyeT=0,meterN=0,covW=1;const COV={dia:1.2,tarde:1,noche:0};const MW=40,MH=24,mrt=new THREE.WebGLRenderTarget(MW,MH),mpx=new Uint8Array(MW*MH*4);
 const inHouse=p=>p.x>-3.75&&p.x<3.75&&p.z>-6.55&&p.z<2.05&&p.y<3&&!(p.x>.36&&p.z>-1.56);   // minus the open east porch
 const MT={dia:.21,tarde:.1,noche:.04};   // eye-level metering key per mood: dusk and night stay dusk and night
 const covered=p=>!inHouse(p)&&p.y<3.2&&Math.abs(p.x)<3.95&&p.z>-1.55&&p.z<5.55;   // under the porch roof
 function evRange(){const p=cam.position,i=inHouse(p),b=i?EVB.int:EVB.ext;
- return i?[b-1.5,b+1.5]:[b-.7,b+(covered(p)?1.3:0)+(mood==='dia'?.6:mood==='tarde'?.9:1.2)]}
+ return i?[b-1.5,b+2]:[b-.7,b+(covered(p)?1.3:0)+(mood==='dia'?.6:mood==='tarde'?.9:1.2)]}
 function eyeExposureGuess(){evEye=evEyeT=inHouse(cam.position)?EVB.int:EVB.ext;
  const w0=eyeW;eyeW=1;for(let i=0;i<4;i++){expo(0);meter();evEye=evEyeT}eyeW=w0;expo(0)}   // converge now: no visible pumping
 function meter(){ren.setRenderTarget(mrt);ren.render(scene,cam);ren.setRenderTarget(null);ren.readRenderTargetPixels(mrt,0,0,MW,MH,mpx);
- let s=0,ws=0;for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=(y*MW+x)*4,r=mpx[i]/255,g=mpx[i+1]/255,b=mpx[i+2]/255;
-  const l=Math.max(.2126*r*r+.7152*g*g+.0722*b*b,.002),dx=(x+.5)/MW-.5,dy=(y+.5)/MH-.5,w=Math.max(.15,1-Math.hypot(dx*1.3,dy*1.6)*1.5);s+=w*Math.log2(l);ws+=w}
+ let s=0,ws=0,hl=0;for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=(y*MW+x)*4,r=mpx[i]/255,g=mpx[i+1]/255,b=mpx[i+2]/255;
+  const l=Math.max(.2126*r*r+.7152*g*g+.0722*b*b,.002),dx=(x+.5)/MW-.5,dy=(y+.5)/MH-.5,w=Math.max(.15,1-Math.hypot(dx*1.3,dy*1.6)*1.5);s+=w*Math.log2(l);ws+=w;if(Math.max(r,g,b)>.9)hl+=w}
  const p=cam.position,key=Math.exp(Math.log(MT[mFrom]||.21)+(Math.log(MT[mood]||.21)-Math.log(MT[mFrom]||.21))*ease(mT));
- const err=Math.log2(key*(covered(p)?1.45:1))-s/ws,[lo,hi]=evRange();
+ const err=Math.log2(key*(inHouse(p)?.8:covered(p)?1.45:1))-s/ws-Math.min(.6,Math.max(0,hl/ws-.12)*3),[lo,hi]=evRange();
  const k=inHouse(p)?'int':'ext',r=EVB[k]+(evEye-EVB[k])*eyeW;     // exposure this frame was actually drawn at
  evEyeT=Math.max(lo,Math.min(hi,evEyeT+(r+err-evEyeT)*.55))}
 function expo(dt){const tgt=eye&&!fly?1:0;eyeW=dt?eyeW+(tgt-eyeW)*(reduce?1:1-Math.exp(-dt*3)):eyeW;
  if(eye&&!fly&&dt&&(meterN+=dt)>.12){meterN=0;meter()}     // ~8 meterings a second whatever the frame rate
  if(dt)evEye+=(evEyeT-evEye)*(reduce?1:1-Math.exp(-dt*2.2));
+ const cw=eye&&!fly&&(covered(cam.position)||inHouse(cam.position))?0:1;covW=dt?covW+(cw-covW)*(reduce?1:1-Math.exp(-dt*3)):covW;
+ const ca=COV[mFrom]??1,cb=COV[mood]??1;FOG.pl.value=(ca+(cb-ca)*ease(mT))*covW*(1+.35*roofT);
  const ev={ext:EVB.ext+(evEye-EVB.ext)*eyeW,int:EVB.int+(evEye-EVB.int)*eyeW};
  if(roofT<.5&&eyeW<.01&&!inHouse(cam.position))ev.int=Math.max(ev.int,ev.ext-1);   // from outside, rooms read like through a window
  for(const o of meshes.atlas)o.material.uniforms.ex.value=2**ev[o.material.userData.atlas];
@@ -412,13 +423,14 @@ addEventListener('hashchange',()=>{const z=byId[location.hash.slice(1)];if(z&&z!
 /* ============ eye-level ("a pie") view ============ */
 let eye=false,eyeFov=62;const EYE_D=.05;
 function eyeBtn(){const b=$('#eye');b.setAttribute('aria-pressed',eye);$('#eye-t').textContent=eye?'Volver a la maqueta':'Recorrer a pie';$('#walk').setAttribute('aria-pressed',eye);$('#walk-t').textContent=eye?'Volver a la maqueta':'Recorrer a pie'}
+const eyeF=()=>cam.aspect<1?Math.min(82,2*Math.atan(Math.tan(31*PI/180)/Math.sqrt(cam.aspect))*180/PI):eyeFov;
 function enterEye(z){if(!z.e)return;act();eye=true;document.body.classList.add('eye');eyeBtn();setRoof(false);
- Object.assign(ctl,{minDistance:.01,maxDistance:400,maxPolarAngle:2.6});const p=V3(z.e[0],z.e[1],z.e[2]),t=V3(z.e[3],z.e[4],z.e[5]);flyTo(p,t,1500,false,eyeFov,()=>{const d=t.clone().sub(p).normalize();ctl.target.copy(p).addScaledVector(d,EYE_D);
+ Object.assign(ctl,{minDistance:.01,maxDistance:400,maxPolarAngle:2.6});const p=V3(z.e[0],z.e[1],z.e[2]),t=V3(z.e[3],z.e[4],z.e[5]);flyTo(p,t,1500,false,eyeF(),()=>{const d=t.clone().sub(p).normalize();ctl.target.copy(p).addScaledVector(d,EYE_D);
   Object.assign(ctl,{minDistance:EYE_D*.99,maxDistance:EYE_D*1.01,enablePan:false,enableZoom:false,rotateSpeed:-.32,minPolarAngle:.35,maxPolarAngle:2.55,enableDamping:true});cam.near=.03;cam.updateProjectionMatrix();eyeExposureGuess();startWalk()})}
 function exitEye(fly=true){if(!eye)return;eye=false;stopWalk();document.body.classList.remove('eye');eyeBtn();Object.assign(ctl,ORBIT);cam.near=.1;cam.updateProjectionMatrix();
  if(fly&&cur){if(cur.in)setRoof(true);flyTo(...zoneCam(cur),1300,false,baseFov())}else{fovTo=baseFov()}}
-$('#eye').addEventListener('click',()=>{if(!cur)return;eye?exitEye(true):enterEye(cur)});
-$('#walk').addEventListener('click',()=>{act();if(eye){exitEye(true);return}const z=cur&&cur.e?cur:byId.entrada;if(z!==cur)openZone(z);enterEye(z)});
+$('#eye').addEventListener('click',e=>{if(!cur)return;if(e.detail>0&&document.activeElement)document.activeElement.blur();eye?exitEye(true):enterEye(cur)});
+$('#walk').addEventListener('click',e=>{act();if(e.detail>0&&document.activeElement)document.activeElement.blur();if(eye){exitEye(true);return}const z=cur&&cur.e?cur:byId.entrada;if(z!==cur)openZone(z);enterEye(z)});
 cv.addEventListener('wheel',e=>{if(!eye)return;e.preventDefault();eyeFov=Math.max(38,Math.min(78,eyeFov+e.deltaY*.03));fovTo=eyeFov},{passive:false});
 let pinch=null;cv.addEventListener('touchmove',e=>{if(!eye||e.touches.length!==2)return;const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pinch){eyeFov=Math.max(38,Math.min(78,eyeFov*pinch/d));fovTo=eyeFov}pinch=d},{passive:true});
 cv.addEventListener('touchend',()=>pinch=null,{passive:true});
@@ -466,7 +478,7 @@ for(const x of[-6.8,6.8])for(const z of[-7.2,22])for(const y of[0,2.6])FIT.push(
 let HT=V3(0,.4,8),HP=V3(20,20,30),atHome=false,fovTo=35;
 const baseFov=()=>innerWidth<720?46:35;
 function fitHome(){const Wd=innerWidth,H=innerHeight,mob=Wd<720;
- const dir=(Wd/H<.9?V3(.34,.66,.67):V3(.34,.56,.76)).normalize();
+ const dir=(Wd/H<.9?V3(.34,.66,.67):V3(.32,.78,.72)).normalize();
  const hb=$('header').getBoundingClientRect().bottom;
  const top=mob?hb+8:Math.min(H*.3,hb+34),bot=mob?74:84,yt=1-2*top/H,yb=-1+2*bot/H,xm=mob?.98:.9,cy=(yt+yb)/2;
  fc.fov=baseFov();fc.aspect=Wd/H;fc.near=.1;fc.far=900;fc.updateProjectionMatrix();
@@ -487,7 +499,7 @@ function act(){lastAct=performance.now();ctl.autoRotate=false;hideHint()}
 for(const ev of['pointerdown','wheel','touchstart'])cv.addEventListener(ev,()=>{act();if(fly&&!fly.done)fly=null;intro=false;atHome=false},{passive:true});
 ctl.addEventListener('change',()=>{if(eye)return;const t=ctl.target;t.x=Math.max(-14,Math.min(14,t.x));t.z=Math.max(-12,Math.min(30,t.z));t.y=Math.max(0,Math.min(4,t.y));if(cam.position.y<.6)cam.position.y=.6});
 const hint=$('#hint');let hintOn=false;hint.textContent=matchMedia('(pointer:coarse)').matches?'Arrastra para girar · pellizca para acercar':'Arrastra para girar · usa la rueda para acercar';function hideHint(){if(hintOn){hint.style.opacity=0;hintOn=false}}
-function size(){const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;if(!eye&&!fly){cam.fov=baseFov();fovTo=cam.fov}cam.updateProjectionMatrix();fitHome();if(atHome&&!fly){cam.position.copy(HP);ctl.target.copy(HT)}if(glowMat)glowMat.uniforms.px.value=h*ren.getPixelRatio()/(2*Math.tan(cam.fov*PI/360))}
+function size(){const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;if(eye&&!fly)fovTo=eyeF();if(!eye&&!fly){cam.fov=baseFov();fovTo=cam.fov}cam.updateProjectionMatrix();fitHome();if(atHome&&!fly){cam.position.copy(HP);ctl.target.copy(HT)}if(glowMat)glowMat.uniforms.px.value=h*ren.getPixelRatio()/(2*Math.tan(cam.fov*PI/360))}
 addEventListener('resize',size);
 let offX=0,offY=0;
 function viewOffset(dt){const Wd=innerWidth,H=innerHeight;let tx=0,ty=0;
@@ -511,11 +523,13 @@ function labels(){const Wd=innerWidth,H=innerHeight;vis.length=0;placed.length=0
  vis.sort((a,b)=>((b===cur)-(a===cur))||a.dz-b.dz);
  for(const z of vis)placed.push([z.px-7,z.py-7,z.px+7,z.py+7,z]);
  for(const z of vis){if(!z.w)z.w=z.el.querySelector('.p').offsetWidth||96;const hw=z.w/2+5;let k=-1;
-  const tryL=l=>{const r=[z.px-hw,z.py-25-l-36,z.px+hw,z.py-25-l+3];for(const q of placed)if(q[4]!==z&&r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1])return false;placed.push(r);return true};
-  for(const l of z.lk>0||z.lk<-1?[z.lk,0,34,68,-60]:[0,34,68,-60])if(tryL(l)){k=l;break}
-  if(k>=0)placed.push([z.px-3,z.py-25-k,z.px+3,z.py-5,z]);
+  const dx=Math.max(8+hw-z.px,Math.min(0,Wd-8-hw-z.px)),cx=z.px+dx,ov=(a,q)=>a[0]<q[2]&&a[2]>q[0]&&a[1]<q[3]&&a[3]>q[1];
+  const tryL=l=>{const r=l<0?[cx-hw,z.py+9,cx+hw,z.py+48]:[cx-hw,z.py-25-l-36,cx+hw,z.py-25-l+3],st=l<0?[z.px-2,z.py+5,z.px+2,z.py+9]:[z.px-2,z.py-25-l,z.px+2,z.py-7];
+   for(const q of placed)if(q[4]!==z&&(ov(r,q)||ov(st,q)))return false;placed.push(r,st);return true};
+  for(const l of z.lk>0?[z.lk,0,34,68,-60]:[0,34,68,-60])if(tryL(l)){k=l;break}
+  if(z.dx!==Math.round(dx)){z.dx=Math.round(dx);z.el.style.setProperty('--dx',z.dx)}
   const mini=k===-1&&z!==cur;if(k===-1)k=0;z.lk=mini?-1:k;
-  if(z.k!==k){z.el.style.setProperty('--k',k);z.k=k}if(z.mini!==mini){z.el.classList.toggle('mini',mini);z.mini=mini}}}
+  if(z.k!==k){z.el.style.setProperty('--k',Math.max(0,k));z.el.classList.toggle('dn',k<0);z.k=k}if(z.mini!==mini){z.el.classList.toggle('mini',mini);z.mini=mini}}}
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.1),t=clock.elapsedTime,now=performance.now();
  if(fly){const k=Math.min(1,(now-fly.s)/fly.d),e=ease(k);cam.position.lerpVectors(fly.p0,fly.p,e);ctl.target.lerpVectors(fly.t0,fly.t,e);cam.fov=fly.f0+(fovTo-fly.f0)*e;cam.updateProjectionMatrix();if(k>=1){atHome=fly.home;const d=fly.done;fly=null;intro=false;if(d)d()}}
  else if(Math.abs(cam.fov-fovTo)>.01){cam.fov+=(fovTo-cam.fov)*Math.min(1,dt*8);cam.updateProjectionMatrix()}
