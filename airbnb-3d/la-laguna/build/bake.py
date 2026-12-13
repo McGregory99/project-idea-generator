@@ -92,11 +92,72 @@ def mat_atlas(m):
     return a if a in ATLASES else 'ext'
 
 
+VTX_DENS = float(os.environ.get('VTX_DENS', 0.15))   # 'bake' objects at/below this density -> per-vertex light
+
+
+def _weld_if_loose(ob):
+    """Modules sometimes emit every face unwelded: each face would become its own UV island (tens of
+    thousands of islands = a few texels each). Weld those; they looked flat anyway, so keep them flat."""
+    me = ob.data
+    if len(me.polygons) < 8 or len(me.vertices) < 0.9 * len(me.loops):
+        return False
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-4)
+    for f in bm.faces:
+        f.smooth = False
+    bm.to_mesh(me)
+    bm.free()
+    return True
+
+
+def _grid_cut(ob, step):
+    """Cut big faces on a world grid so per-vertex light has enough samples (shadows, falloff)."""
+    from mathutils import Vector
+    me = ob.data
+    if not me.vertices:
+        return
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    co = np.array([v.co[:] for v in bm.verts])
+    mn, mx = co.min(0), co.max(0)
+    for ax in range(3):
+        n = int((mx[ax] - mn[ax]) / step)
+        if n < 1:
+            continue
+        n = min(n, 300)
+        st = (mx[ax] - mn[ax]) / (n + 1)
+        no = Vector((0, 0, 0))
+        no[ax] = 1
+        for i in range(1, n + 1):
+            pc = Vector((0, 0, 0))
+            pc[ax] = mn[ax] + i * st
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5,
+                                   plane_co=pc, plane_no=no)
+    bm.to_mesh(me)
+    bm.free()
+
+
 def prepare():
     """Join every 'bake' object per visibility group, split by atlas, unwrap 'LM' and pack."""
     sc = bpy.context.scene
     obs = [o for o in sc.objects if o.type == 'MESH']
     _realize(obs)
+    welded, vtx = [], []
+    for ob in obs:
+        if _kind(ob) != 'bake':
+            continue
+        if _weld_if_loose(ob):
+            welded.append(ob.name)
+        d = float(ob.get('dens', 1.0))
+        emi = any(m and m.get('emit_moods') for m in ob.data.materials)
+        if d <= VTX_DENS and ob.get('grp', 'base') == 'base' and not emi:
+            # far context: lit per vertex (vegetation path, no wind, no leaf texture) instead of the atlas
+            _grid_cut(ob, min(12.0, max(1.5, 0.25 / max(d, 1e-3))))
+            ob['kind'] = 'veg'
+            ob['wind'] = 0.0
+            vtx.append((ob.name, len(ob.data.polygons)))
+    log('welded', len(welded), welded[:12], '... per-vertex context:', vtx)
     # per-face density weight
     for ob in obs:
         me = ob.data
@@ -156,6 +217,51 @@ def _select(objs):
     vl.objects.active = objs[0]
 
 
+SMALL = {'ext': float(os.environ.get('SMALL_EXT', 0.04)), 'int': float(os.environ.get('SMALL_INT', 0.015))}
+
+
+def _split_small(objs, bmesh_utils):
+    """Every UV island costs a fixed margin in the atlas; thousands of tiny ones (slats, railings, tiles,
+    trinkets) would squeeze the big surfaces to a few texels. Islands whose texel-weighted area
+    (m2 x dens^2) is below SMALL[atlas] leave the atlas and are lit per vertex (vegetation path)."""
+    for ob in objs:
+        thr = SMALL.get(ob.get('atlas'), 0.0)
+        if thr <= 0:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        uvl = bm.loops.layers.uv['LM']
+        da = bm.faces.layers.float.get('dens')
+        mats = list(ob.data.materials)
+        emis = {i for i, m in enumerate(mats) if m and m.get('emit_moods')}   # lamps keep their atlas glow
+        small = set()
+        for isl in bmesh_utils.bmesh_linked_uv_islands(bm, uvl):
+            if any(f.material_index in emis for f in isl):
+                continue
+            d = isl[0][da] if da else 1.0
+            if sum(f.calc_area() for f in isl) * d * d < thr:
+                small.update(f.index for f in isl)
+        if not small:
+            bm.free()
+            continue
+        bm.faces.ensure_lookup_table()
+        sb = bm.copy()
+        sb.faces.ensure_lookup_table()
+        bmesh.ops.delete(sb, geom=[f for f in sb.faces if f.index not in small], context='FACES')
+        me2 = bpy.data.meshes.new('vtx_' + ob.name)
+        sb.to_mesh(me2)
+        sb.free()
+        for m in ob.data.materials:
+            me2.materials.append(m)
+        o2 = bpy.data.objects.new('vtx_' + ob.name, me2)
+        lib.link(o2, 'Atlas')
+        lib.tag(o2, 'veg', ob.get('grp', 'base'))
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i in small], context='FACES')
+        bm.to_mesh(ob.data)
+        bm.free()
+        log('  %s: %d faces in small islands -> per-vertex light' % (ob.name, len(me2.polygons)))
+
+
 def unwrap(objs):
     for ob in objs:
         me = ob.data
@@ -172,8 +278,9 @@ def unwrap(objs):
         bpy.ops.uv.select_all(action='SELECT')
         bpy.ops.uv.average_islands_scale()
         bpy.ops.object.mode_set(mode='OBJECT')
-    # density weights per island
     from bpy_extras import bmesh_utils
+    _split_small(objs, bmesh_utils)
+    # density weights per island
     for ob in objs:
         bm = bmesh.new()
         bm.from_mesh(ob.data)
@@ -202,6 +309,28 @@ def unwrap(objs):
         bpy.ops.uv.pack_islands(rotate=True, rotate_method='CARDINAL', scale=True, margin_method='FRACTION',
                                 margin=0.0035, shape_method='AABB')
         bpy.ops.object.mode_set(mode='OBJECT')
+    # diagnostics: islands and UV share per unit of world area at density 1
+    nisl, uva, wa = 0, 0.0, 0.0
+    for ob in objs:
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        uvl = bm.loops.layers.uv['LM']
+        da = bm.faces.layers.float.get('dens')
+        nisl += len(bmesh_utils.bmesh_linked_uv_islands(bm, uvl))
+        for f in bm.faces:
+            if da is None or abs(f[da] - 1.0) < 0.05:
+                a = f.calc_area()
+                if a > 1e-6:
+                    uv = [l[uvl].uv for l in f.loops]
+                    s = 0.0
+                    for i in range(1, len(uv) - 1):
+                        s += abs((uv[i].x - uv[0].x) * (uv[i + 1].y - uv[0].y) - (uv[i + 1].x - uv[0].x) * (uv[i].y - uv[0].y)) / 2
+                    uva += s
+                    wa += a
+        bm.free()
+    if wa > 0:
+        log('  pack %s: %d islands; dens-1 surfaces get %.1f texels/m per 1024 px' % (
+            objs[0].get('atlas'), nisl, 1024 * math.sqrt(uva / wa)))
     for ob in objs:
         ob.data.uv_layers.active = ob.data.uv_layers['LM']
         # materials keep reading 'UVMap' explicitly; LM is only for the bake target
@@ -446,6 +575,9 @@ def _resize(a, n):
     return np.repeat(np.repeat(a, k, 0), k, 1)
 
 
+GRPS = ('base', 'roof', 'ceil')
+
+
 def bake_veg(q, moods, amb):
     """Vegetation: per-corner albedo + per-corner light (one colour attribute per mood)."""
     sc = bpy.context.scene
@@ -458,6 +590,10 @@ def bake_veg(q, moods, amb):
         if 'wind' not in me.attributes:
             a = me.attributes.new('wind', 'FLOAT', 'POINT')
             a.data.foreach_set('value', [float(o.get('wind', 0.0))] * len(me.vertices))
+        if me.attributes.get('grp_i') is None:       # (already there when re-running on the joined VEG)
+            g = me.attributes.new('grp_i', 'INT', 'FACE')
+            g.data.foreach_set('value', [GRPS.index(o.get('grp', 'base')) if o.get('grp', 'base') in GRPS else 0]
+                               * len(me.polygons))
     j = lib.join(veg)
     j.name = 'VEG'
     lib.tag(j, 'veg')
@@ -468,6 +604,47 @@ def bake_veg(q, moods, amb):
         me.color_attributes.active_color = a
         run_bake([j], kind, None, spp, 0, passes=passes, target='VERTEX_COLORS')
 
+    # alpha cards: corners sit on transparent texels and would bake as 0 light. The baked point itself is
+    # made opaque (camera ray) while shadow/bounce rays still see the cut-out.
+    # Also: Cycles reads straight-alpha images as colour/alpha, i.e. BLACK where alpha = 0, and the
+    # light passes are divided by that colour -> 0. Leaf textures are channel-packed (cut-out in alpha).
+    for m in me.materials:
+        if not m or not m.node_tree:
+            continue
+        nt = m.node_tree
+        for nd in nt.nodes:
+            if nd.bl_idname == 'ShaderNodeTexImage' and nd.image is not None and nd.image.alpha_mode != 'CHANNEL_PACKED':
+                nd.image.alpha_mode = 'CHANNEL_PACKED'
+        b = nt.nodes.get(m.get('bsdf', 'Principled BSDF'))
+        if b is None or 'Alpha' not in b.inputs or nt.nodes.get('bake_opaque'):
+            continue
+        a = b.inputs['Alpha']
+        mx = nt.nodes.new('ShaderNodeMath')
+        mx.name = 'bake_opaque'
+        mx.operation = 'MAXIMUM'
+        lp = nt.nodes.new('ShaderNodeLightPath')
+        if a.is_linked:
+            nt.links.new(a.links[0].from_socket, mx.inputs[0])
+        else:
+            mx.inputs[0].default_value = a.default_value
+        nt.links.new(lp.outputs['Is Camera Ray'], mx.inputs[1])
+        nt.links.new(mx.outputs[0], a)
+    # Light is sampled at each corner, and corners are the worst place for it: card corners stick into the
+    # foliage core or the ground, wall corners touch the floor -> fully occluded, 0. Bake with every corner
+    # pulled a little towards its face centre (faces unshared first), then put the geometry back.
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.split_edges(bm, edges=bm.edges[:])
+    bm.verts.ensure_lookup_table()
+    co0 = np.array([v.co[:] for v in bm.verts], np.float64)
+    for f in bm.faces:
+        c = f.calc_center_median()
+        for v in f.verts:
+            d = (c - v.co).length
+            if d > 1e-6:
+                v.co = v.co.lerp(c, min(0.35 * d, 0.12) / d)
+    bm.to_mesh(me)
+    bm.free()
     cycles_settings()
     set_visibility_for_bake(moods[0])
     amb.setup(moods[0])
@@ -476,6 +653,8 @@ def bake_veg(q, moods, amb):
         set_visibility_for_bake(mood)
         amb.setup(mood)
         bake_to('irr_' + mood, 'DIFFUSE', {'DIRECT', 'INDIRECT'}, q['spp_v'])
+    me.vertices.foreach_set('co', co0.astype(np.float32).ravel())
+    me.update()
 
 
 # ================================================================================================
@@ -601,12 +780,28 @@ def export(moods, amb):
         if pad:
             rgb = np.concatenate([rgb, np.zeros((nl, pad), np.uint8)], 1)
         key = np.concatenate([pq.view(np.uint8).reshape(nl, 6), rgb, uvq.view(np.uint8).reshape(nl, 4)], 1)
-        first, idx = _dedupe(key, tris)
-        meshes.append(dict(name='veg', kind='veg', verts=int(len(first)),
-                           pos=dict(off=B.add(pq[first]), min=mn, max=mx),
-                           col=dict(off=B.add(rgb[first]), stride=int(rgb.shape[1]), layout=layout,
-                                    enc='alb: sRGB u8; irr = 8*(v/255)^2 linear; wind,tex: v/255'),
-                           uv=dict(off=B.add(uvq[first])), idx=_idx(B, idx)))
+        # one mesh per visibility group (roof/ceil parts fade with the cutaway)
+        gi = me.attributes.get('grp_i')
+        pg = np.zeros(len(me.polygons), np.int32)
+        if gi is not None and gi.domain == 'FACE':
+            gi.data.foreach_get('value', pg)
+        tp = np.empty(len(me.loop_triangles), np.int32)
+        me.loop_triangles.foreach_get('polygon_index', tp)
+        t3 = tris.reshape(-1, 3)
+        for g, gname in enumerate(GRPS):
+            tg = t3[pg[tp] == g].ravel()
+            if not len(tg):
+                continue
+            used = np.unique(tg)
+            remap = np.full(nl, -1, np.int64)
+            remap[used] = np.arange(len(used))
+            f0, idx = _dedupe(key[used], remap[tg])
+            first = used[f0]
+            meshes.append(dict(name='veg' if g == 0 else 'veg_' + gname, kind='veg', grp=gname, verts=int(len(first)),
+                               pos=dict(off=B.add(pq[first]), min=mn, max=mx),
+                               col=dict(off=B.add(rgb[first]), stride=int(rgb.shape[1]), layout=layout,
+                                        enc='alb: sRGB u8; irr = 8*(v/255)^2 linear; wind,tex: v/255'),
+                               uv=dict(off=B.add(uvq[first])), idx=_idx(B, idx)))
     tex = os.path.join(HERE, 'tex', 'hojas.png')
     if os.path.exists(tex):
         from PIL import Image
