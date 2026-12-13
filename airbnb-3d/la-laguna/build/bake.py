@@ -25,6 +25,10 @@ CACHE = os.environ.get('CACHE', '/tmp/ll3d-cache')
 MODULES = ['m_casa', 'm_salon', 'm_estancias', 'm_jardin', 'm_entorno', 'm_plantas']
 AMB = os.environ.get('LL_AMB', 'm_ambiente')          # moods: world, sun, lights, exposure, panoramas
 ATLASES = ('ext', 'int')
+AUTO_EXP = [a for a in os.environ.get('AUTO_EXP', 'int').split(',') if a]   # atlases with auto exposure
+KEY = {'ext': float(os.environ.get('KEY_EXT', 0.55)), 'int': float(os.environ.get('KEY_INT', 0.55))}
+AUTO_P = float(os.environ.get('AUTO_P', 90))     # this percentile of lit-surface luminance is exposed to KEY
+LOG_K = 512.0                                     # light map log curve: 9 stops, 2.4% steps
 
 Q = {
     'preview': dict(res_a=1024, res_l=512, spp_a=2, spp_l={'ext': 32, 'int': 48}, spp_v=16, margin=4,
@@ -615,7 +619,8 @@ def export(moods, amb):
     with open(os.path.join(OUT, 'geo.bin'), 'wb') as f:
         f.write(B.bytes())
     man = dict(version=1, moods=moods, meshes=meshes, glows=lib.GLOWS, notes=lib.NOTES,
-               atlases={a: {m: '%s-%s.webp' % (a, m) for m in moods} for a in ATLASES},
+               atlas_fmt=dict(v=2, K=LOG_K),
+               atlases={a: dict(alb='%s-alb.webp' % a, irr={m: '%s-%s.webp' % (a, m) for m in moods}) for a in ATLASES},
                veg_tex=('hojas.webp' if os.path.exists(os.path.join(OUT, 'hojas.webp')) else None),
                pano={m: 'cielo-%s.webp' % m for m in moods},
                look={m: amb.LOOK.get(m, {}) for m in moods} if hasattr(amb, 'LOOK') else {})
@@ -730,36 +735,80 @@ def to_srgb8(c):
 
 
 def composite(moods, amb, q):
+    """Web textures (format v2):
+       <atlas>-alb.webp          albedo, sRGB 8 bit, res_a (shared by all moods)
+       <atlas>-<mood>.webp       light (irradiance + emission/albedo), log-encoded HDR, res_l
+       look[mood].irs[atlas]     scale s of the log curve: L = s*(2^(v*log2(1+K))-1)/K
+       look[mood].exp[atlas]     exposure in stops (auto for AUTO_EXP atlases)
+    The page does albedo*light*exposure -> ACES -> grade -> sRGB per pixel, so exposure can change at runtime.
+    *-m.webp are half-resolution versions for phones."""
     from PIL import Image
     os.makedirs(OUT, exist_ok=True)
     look = getattr(amb, 'LOOK', {})
+    used, scales = {}, {}
+    wq = q.get('webp', 86)
+
+    def save(arr8, name):
+        img = Image.fromarray(arr8[::-1])  # numpy rows bottom-up -> image top-down
+        img.save(os.path.join(OUT, name + '.webp'), quality=wq, method=6)
+        h = arr8.shape[0] // 2
+        img.resize((h, h), Image.LANCZOS).save(os.path.join(OUT, name + '-m.webp'), quality=wq, method=6)
+
+    rng = np.random.default_rng(7)
     for atlas in ATLASES:
         pa = os.path.join(CACHE, 'alb_%s.npy' % atlas)
         if not os.path.exists(pa):
             continue
-        alb = np.load(pa).astype(np.float32)
-        n = alb.shape[0]
+        alb = np.clip(np.load(pa).astype(np.float32), 0, 1)
+        save(to_srgb8(alb), '%s-alb' % atlas)
+        valid_a = alb.sum(-1) > 0.003
         for mood in moods:
-            irr = np.load(os.path.join(CACHE, 'irr_%s_%s.npy' % (atlas, mood))).astype(np.float32)
-            irr = np.clip(irr, 0, None)
-            irr_u = _upsample(irr, n)
-            c = alb * irr_u
+            irr = np.clip(np.load(os.path.join(CACHE, 'irr_%s_%s.npy' % (atlas, mood))).astype(np.float32), 0, None)
+            nl = irr.shape[0]
+            alb_l = _resize(alb, nl)
+            valid = _resize(valid_a[..., None].astype(np.float32), nl)[..., 0] > 0.25
             pe = os.path.join(CACHE, 'emi_%s_%s.npy' % (atlas, mood))
+            emis = np.zeros(irr.shape[:2], bool)
             if os.path.exists(pe):
-                c = c + np.load(pe).astype(np.float32)
+                emi = np.clip(np.load(pe).astype(np.float32), 0, None)
+                e = emi / np.maximum(alb, 0.05)                 # emission folded into the light map
+                k = e.shape[0] // nl
+                if k > 1:
+                    e = e.reshape(nl, k, nl, k, 3).max((1, 3))   # max-pool inside the light texel
+                irr = irr + e
+                emis = e.max(-1) > 1e-3
+            # --- exposure (auto: percentile of lit, non-emissive surfaces -> KEY) ---
             L = look.get(mood, {})
-            ex = 2 ** L.get('exp', {}).get(atlas, 0.0)
-            tint = np.array(L.get('tint', [1, 1, 1]), np.float32)
-            c = aces(c * tint, ex)
-            sat = L.get('sat', 1.0)
-            if sat != 1.0:
-                y = (c * np.array([0.2126, 0.7152, 0.0722], np.float32)).sum(-1, keepdims=True)
-                c = np.clip(y + (c - y) * sat, 0, 1)
-            img = Image.fromarray(to_srgb8(c)[::-1])  # numpy rows bottom-up -> image top-down
-            img.save(os.path.join(OUT, '%s-%s.webp' % (atlas, mood)), quality=q.get('webp', 86), method=6)
-            img.resize((n // 2, n // 2), Image.LANCZOS).save(os.path.join(OUT, '%s-%s-m.webp' % (atlas, mood)),
-                                                             quality=q.get('webp', 86), method=6)
-            log('comp', atlas, mood, 'exp', ex)
+            ev = float(L.get('exp', {}).get(atlas, 0.0))
+            if atlas in AUTO_EXP:
+                y = ((alb_l * irr) * np.array([0.2126, 0.7152, 0.0722], np.float32)).sum(-1)
+                m = valid & ~emis & (y > 1e-7)
+                if m.any():
+                    la = max(float(np.percentile(y[m], AUTO_P)), 1e-6)
+                    ev = float(np.clip(math.log2(KEY[atlas] / la), -6, 9)) + float(L.get('exp_off', {}).get(atlas, 0.0))
+            used.setdefault(mood, {})[atlas] = round(ev, 3)
+            # --- log encoding ---
+            mx = irr.max(-1)
+            ms = valid & ~emis
+            sc = 4.0 * float(np.percentile(mx[ms], 99.5)) if ms.any() else float(mx.max() or 1)
+            sc = max(sc, 1e-4)                                   # 2 stops of headroom; lamps clip (they are white)
+            scales.setdefault(mood, {})[atlas] = sc
+            v = np.log2(1 + np.clip(irr / sc, 0, 1) * LOG_K) / math.log2(1 + LOG_K)
+            v8 = np.clip(np.round(v * 255 + rng.uniform(-.5, .5, v.shape)), 0, 255).astype(np.uint8)
+            save(v8, '%s-%s' % (atlas, mood))
+            log('comp', atlas, mood, 'EV %.2f' % ev, 'scale %.4g' % sc)
+    # manifest: atlas files, scales and exposures (the realtime parts use the same exposures)
+    mp = os.path.join(OUT, 'geo.json')
+    if os.path.exists(mp):
+        man = json.load(open(mp))
+        man['atlas_fmt'] = dict(v=2, K=LOG_K)
+        man['atlases'] = {a: dict(alb='%s-alb.webp' % a, irr={m: '%s-%s.webp' % (a, m) for m in moods})
+                          for a in ATLASES if os.path.exists(os.path.join(CACHE, 'alb_%s.npy' % a))}
+        for mood in moods:
+            lk = man.setdefault('look', {}).setdefault(mood, {})
+            lk.setdefault('exp', {}).update(used.get(mood, {}))
+            lk['irs'] = scales.get(mood, {})
+        json.dump(man, open(mp, 'w'), separators=(',', ':'))
 
 
 def _upsample(a, n):

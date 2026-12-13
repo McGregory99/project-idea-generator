@@ -315,7 +315,7 @@ def render_col(nb, warm=False, grime=0.0, top=None, sill=None):
     big = nb.noise(p, 0.7, 3, 0.5)
     mid = nb.noise(p, 3.2, 4, 0.6)
     fine = nb.noise(p, 38.0, 2, 0.5)
-    c0, c1 = ('#e0d6c4', '#eee7da') if warm else ('#ddd6c8', '#ece7dd')
+    c0, c1 = ('#dccfb9', '#e9e0cf') if warm else ('#ddd6c8', '#ece7dd')
     c = nb.mix(nb.maprange(big, 0.3, 0.7), c0, c1)
     c = nb.mix(nb.maprange(mid, 0.5, 0.78, 0.0, 0.16), c, '#d0c6b2')
     c = nb.mix(nb.maprange(fine, 0.3, 0.75, 0.0, 0.09), c, '#c4baa6')
@@ -355,9 +355,9 @@ def paint_col(nb, a, b):
 
 
 def porch_tile_col(nb):
-    """Octagonal ochre-terracotta tiles laid at 45 deg with small dark square inserts (photos 10/14)."""
+    """Octagonal honey-ochre tiles on a square grid with small diamond inserts (photos 10/14/34)."""
     s = 1.0 / 0.33
-    uv = nb.uv(scale=s, rot=PI / 4)
+    uv = nb.uv(scale=s, offset=(0.5, 0.636, 0))
     sp = nb.sep(uv)
     u, v = sp[0], sp[1]
     fu, fv = nb.math(u, 0, 'FRACT'), nb.math(v, 0, 'FRACT')
@@ -372,21 +372,21 @@ def porch_tile_col(nb):
     grout = nb.math(g_oct, g_ins, 'MAXIMUM')
     tid = nb.comb(nb.math(u, 0, 'FLOOR'), nb.math(v, 0, 'FLOOR'), 0.0)
     r, rc = _white_noise(nb, tid)
-    tile = nb.ramp(r, [(0.0, '#b86f33'), (0.35, '#c98440'), (0.7, '#cf8f4b'), (1.0, '#bd7637')])
+    tile = nb.ramp(r, [(0.0, '#c27f3f'), (0.35, '#c98846'), (0.7, '#cc8c4a'), (1.0, '#c4823f')])
     p = nb.pos()
     mott = nb.noise(nb.math_v(p, rc, 'ADD'), 7.0, 4, 0.6)
-    tile = nb.mix(nb.maprange(mott, 0.35, 0.75, 0.0, 0.25), tile, '#a85f2a')
+    tile = nb.mix(nb.maprange(mott, 0.35, 0.75, 0.0, 0.18), tile, '#ad6a30')
     tile = nb.mix(nb.maprange(nb.noise(p, 45.0, 2, 0.5), 0.4, 0.8, 0.0, 0.12), tile, '#e0a868')
     # water / wear stains
     st = nb.noise(p, 1.3, 4, 0.6)
     tile = nb.mix(nb.maprange(st, 0.6, 0.72, 0.0, 0.22), tile, '#8f4f25')
     iid = nb.comb(nb.math(u, 0, 'ROUND'), nb.math(v, 0, 'ROUND'), 0.0)
     ri, _ = _white_noise(nb, iid)
-    ins_c = nb.ramp(ri, [(0.0, '#6d3a20'), (1.0, '#86502c')])
-    dec = nb.math(nb.math(d, 0.07, 'LESS_THAN'), nb.math(d, 0.05, 'GREATER_THAN'), 'MULTIPLY')
-    ins_c = nb.mix(nb.math(dec, 0.6, 'MULTIPLY'), ins_c, '#c9a878')
+    ins_c = nb.ramp(ri, [(0.0, '#8e6446'), (1.0, '#9c7050')])
+    dec = nb.math(nb.math(d, 0.075, 'LESS_THAN'), nb.math(d, 0.055, 'GREATER_THAN'), 'MULTIPLY')
+    ins_c = nb.mix(nb.math(dec, 0.25, 'MULTIPLY'), ins_c, '#b89a74')
     c = nb.mix(ins, tile, ins_c)
-    return nb.mix(grout, c, '#c7ae8a')
+    return nb.mix(grout, c, '#cdb391')
 
 
 def step_tile_col(nb):
@@ -403,9 +403,10 @@ def floor_int_col(nb, c1='#ebe9e4', c2='#dedbd4', mortar='#bab5ac', size=0.45, v
     fac = br.node.outputs['Fac']
     p = nb.math_v(nb.pos(), nb.math_v(br, 9.0, 'SCALE'), 'ADD')
     m = nb.noise(p, 1.9, 6, 0.62, distort=3.2)
-    vn = nb.ramp(m, [(0.0, '#ffffff'), (0.47, '#ffffff'), (0.5, vein), (0.53, '#ffffff'), (1.0, '#ffffff')])
-    cl = nb.noise(p, 4.0, 3, 0.5)
-    vn = nb.mix(nb.maprange(cl, 0.3, 0.8, 0.0, 0.5), vn, vein)
+    vn = nb.ramp(m, [(0.0, '#ffffff'), (0.488, '#ffffff'), (0.5, vein), (0.512, '#ffffff'), (1.0, '#ffffff')])
+    vn = nb.mix(0.55, '#ffffff', vn)
+    cl = nb.noise(p, 3.0, 3, 0.5)
+    vn = nb.mix(nb.maprange(cl, 0.4, 0.8, 0.0, 0.35), vn, vein)
     c = nb.mix(nb.math(1.0, fac, 'SUBTRACT'), br, nb.mix(1.0, br, vn, 'MULTIPLY'))
     return c
 
@@ -437,16 +438,19 @@ def bath_wall_col(nb):
 def wallpaper_col(nb):
     """Cream wallpaper with thin grey branches and small pink blossoms (photos 04/24)."""
     uv = nb.uv()
-    base = paint_col(nb, '#e4ddd6', '#ebe5df')
-    wv_ = nb.wave(nb.math_v(uv, (1.0, 0.35, 1.0), 'MULTIPLY'), scale=3.2, distort=9.0, detail=3.0, kind='BANDS',
-                  direction='X', profile='SIN')
-    br = nb.maprange(wv_, 0.93, 0.99, 0.0, 0.8)
-    c = nb.mix(br, base, '#9b928c')
-    vd = nb.voronoi(uv, scale=24.0, dims='2D', out='Distance')
-    vc = nb.voronoi(uv, scale=24.0, dims='2D', out='Color')
-    sel = nb.math(nb.sep(vc)[0], 0.45, 'GREATER_THAN')
-    dots = nb.math(nb.math(vd, 0.2, 'LESS_THAN'), sel, 'MULTIPLY')
-    c = nb.mix(dots, c, nb.mix(nb.sep(vc)[1], '#c46a78', '#a94d5e'))
+    base = paint_col(nb, '#e6ded5', '#ece6de')
+    c = base
+    for (sc_, dist, off, lo) in ((4.0, 7.0, 0.0, 0.972), (6.5, 10.0, 0.37, 0.978)):
+        wv_ = nb.wave(nb.math_v(nb.math_v(uv, (off, 0.0, 0.0), 'ADD'), (1.0, 0.30, 1.0), 'MULTIPLY'), scale=sc_,
+                      distort=dist, detail=4.0, kind='BANDS', direction='X', profile='SIN')
+        mask = nb.maprange(nb.noise(nb.math_v(uv, (1.0, 0.5, 1.0), 'MULTIPLY'), 2.2, 2, 0.5), 0.42, 0.6)
+        br = nb.math(nb.maprange(wv_, lo, 0.998, 0.0, 0.55), mask, 'MULTIPLY')
+        c = nb.mix(br, c, '#a79c97')
+    vd = nb.voronoi(uv, scale=36.0, dims='2D', out='Distance')
+    vc = nb.voronoi(uv, scale=36.0, dims='2D', out='Color')
+    sel = nb.math(nb.sep(vc)[0], 0.35, 'GREATER_THAN')
+    dots = nb.math(nb.math(nb.maprange(vd, 0.10, 0.17, 1.0, 0.0), sel, 'MULTIPLY'), 0.85, 'MULTIPLY')
+    c = nb.mix(dots, c, nb.mix(nb.sep(vc)[1], '#c26a72', '#a8505c'))
     return c
 
 
@@ -562,9 +566,9 @@ def make_materials():
                    emit_moods=('tarde', 'noche'))
     # interior
     M['white'] = mt('casa_pintura_blanca', atlas='int', rough=0.85, base=lambda nb: paint_col(nb, '#e6e2d9', '#ebe7df'))
-    M['orange'] = mt('casa_pintura_teja', atlas='int', rough=0.85, base=lambda nb: paint_col(nb, '#ad5536', '#b65d3c'))
+    M['orange'] = mt('casa_pintura_teja', atlas='int', rough=0.85, base=lambda nb: paint_col(nb, '#c0603a', '#c66840'))
     M['black'] = mt('casa_pintura_negra', atlas='int', rough=0.85, base=lambda nb: paint_col(nb, '#1d1d1f', '#232325'))
-    M['beige'] = mt('casa_pintura_beige', atlas='int', rough=0.85, base=lambda nb: paint_col(nb, '#d6cec2', '#dcd5ca'))
+    M['beige'] = mt('casa_pintura_beige', atlas='int', rough=0.85, base=lambda nb: paint_col(nb, '#ddd2c2', '#e2d8ca'))
     M['lilac'] = mt('casa_pintura_lila', atlas='int', rough=0.85, base=lambda nb: paint_col(nb, '#ddd5e2', '#e2dbe6'))
     M['paper'] = mt('casa_papel_pintado', atlas='int', rough=0.85, base=wallpaper_col)
     M['bath_wall'] = mt('casa_azulejo_bano', atlas='int', rough=0.2, base=bath_wall_col)
@@ -1004,8 +1008,10 @@ def louvre_leaf(mb, F, Lw, H, t0, t1, zones, m, m_iron, hinge_side=True):
                 mb.quad(F(st, ba, ta), F(Lw - st, ba, ta), F(Lw - st, bb, tb), F(st, bb, tb), m,
                         F.dir(0, mid[1], mid[0]))
     # iron strap hinges on the outer face (hinge side)
-    for bh in (0.16, H - 0.22):
-        lbox(mb, F, 0.0, 0.16, bh, bh + 0.035, t1, t1 + 0.004, m_iron, skip=('c-',))
+    rails = [0.0] + [z1 for (z0, z1) in zones]
+    b_lo = min(zones[0][0], 0.09)
+    for (bh, bt) in ((b_lo * 0.3, b_lo * 0.75), (H - 0.06, H - 0.02)):
+        lbox(mb, F, 0.0, 0.16, bh, bt, t1, t1 + 0.004, m_iron, skip=('c-',))
 
 
 class _FnFrame(Frame):
@@ -1122,9 +1128,10 @@ def door_leaf(mb, mbg, F, Lw, H, T, mats, zones, glass='glass', stile=0.09):
                 sc, hw = (s0 + s1) / 2, (s1 - s0) / 2
                 arc = ellipse_pts(sc, bs, hw, rise - 0.012, 16)
                 # spandrel infill: polygon above the arch inside the rect hole
-                poly = arc + [(s1, b1), (s0, b1)]
-                mb.face([F(a, b, t1) for (a, b) in poly], mf, F.dir(0, 0, 1))
-                mb.face([F(a, b, t0) for (a, b) in poly], mk, F.dir(0, 0, -1))
+                for i in range(len(arc) - 1):
+                    (pa, qa), (pb, qb) = arc[i], arc[i + 1]
+                    for (tt, mm, dd) in ((t1, mf, 1), (t0, mk, -1)):
+                        mb.face([F(pa, qa, tt), F(pb, qb, tt), F(pb, b1, tt), F(pa, b1, tt)], mm, F.dir(0, 0, dd))
                 for i in range(len(arc) - 1):
                     (pa, qa), (pb, qb) = arc[i], arc[i + 1]
                     mid = ((pa + pb) / 2 - sc, (qa + qb) / 2 - bs)
@@ -1202,11 +1209,11 @@ def build_windows():
     mbg = MB('casa_vidrios', kind='glass')
     walls = {w['n']: w for w in EXT}
     spec = {
-        'W1': (math.radians(158), math.radians(150), 2, 3, 'glass'),
+        'W1': (math.radians(112), math.radians(150), 2, 3, 'glass'),
         'W2': (math.radians(125), math.radians(140), 2, 3, 'glass'),
         'W3': (math.radians(165), math.radians(160), 2, 3, 'glass'),
         'W4': (math.radians(105), math.radians(92), 2, 3, 'glass'),
-        'W5': (0.0, 0.0, 1, 3, 'glass_frost'),
+        'W5': (math.radians(62), math.radians(48), 1, 3, 'glass_frost'),
         'W6': (math.radians(140), math.radians(118), 2, 3, 'glass'),
     }
     for w in EXT:
@@ -1221,7 +1228,7 @@ def build_windows():
     P = wall_P('x', -6.28)
     prof = [(0.0, 0.0), (0.0, 0.02), (0.012, 0.024), (0.045, 0.026), (0.06, 0.02), (0.075, 0.014), (0.08, 0.0)]
     pts = [P(ua, va), P(ua, vb), P(ub, vb), P(ub, va)]
-    sweep(mbw, pts + [pts[0]][0:0], prof, M['wood_int'], up=(0, 0, 1), side=-1, closed=True)
+    sweep(mbw, pts, prof, M['wood_int'], up=(0, 0, 1), side=1, closed=True)
     mbw.done()
     mbg.done()
 
@@ -1422,7 +1429,7 @@ def lantern_wall(x, y, z, face, color='white', name='casa_aplique'):
         mb.face([roof[i], roof[i + 1], apex], m, add(F.dir(0, 0.5, 0), F.dir((pts[i][0] + pts[i + 1][0]) / 2, 0,
                                                                                    (pts[i][1] + pts[i + 1][1]) / 2)))
     for i in range(3):
-        mb.face([top[i], top[i + 1], roof[i + 1], roof[i]], m, F.dir(0, 1, 0))
+        mb.face([top[i], top[i + 1], roof[i + 1], roof[i]], m, F.dir(0, -1, 0))
     mb.face([F(a * 0.6, 0.06, c * 0.6 + 0.02) for (a, c) in pts] + [F(0, 0.0, 0.03)][0:0], m, (0, -1, 0))
     lbox(mb, F, -0.02, 0.02, 0.0, 0.06, 0.02, 0.06, m)
     mb.done()
@@ -1626,24 +1633,37 @@ def build_tejadillo():
             poly = [W(s, 0.0, bed_top(0.0) - 0.05), W(s, front, bed_top(front) - 0.05), W(s, front, bed_top(front)),
                     W(s, n0, bed_top(n0)), W(s, n0, bed_top(n0) - 0.05)]
             bed.face(poly, M['render_c'], tuple(x * (-1 if end == 0 else 1) for x in ea))
-            # mortar end bead (gable verge)
-            hgt = 0.17
-            bed.face([W(s, n0, bed_top(n0)), W(s, front + 0.06, bed_top(front + 0.06)),
-                      W(s, front + 0.06, bed_top(front + 0.06) + hgt), W(s, n0, bed_top(n0) + hgt)], mort,
-                     tuple(x * (-1 if end == 0 else 1) for x in ea))
+            # mortar end bead (gable verge): a small closed wedge
+            hgt = 0.175
+            sgn = -1 if end == 0 else 1
+            s_in = s - sgn * 0.06
+            ns_ = (n0, front + 0.06)
+            for (ss_, dd) in ((s, sgn), (s_in, -sgn)):
+                bed.face([W(ss_, ns_[0], bed_top(ns_[0])), W(ss_, ns_[1], bed_top(ns_[1])),
+                          W(ss_, ns_[1], bed_top(ns_[1]) + hgt), W(ss_, ns_[0], bed_top(ns_[0]) + hgt)], mort,
+                         tuple(x * dd for x in ea))
+            bed.face([W(s, ns_[0], bed_top(ns_[0]) + hgt), W(s, ns_[1], bed_top(ns_[1]) + hgt),
+                      W(s_in, ns_[1], bed_top(ns_[1]) + hgt), W(s_in, ns_[0], bed_top(ns_[0]) + hgt)], mort,
+                     add((0, 1, 0), eo, tanb))
+            bed.face([W(s, ns_[1], bed_top(ns_[1])), W(s, ns_[1], bed_top(ns_[1]) + hgt),
+                      W(s_in, ns_[1], bed_top(ns_[1]) + hgt), W(s_in, ns_[1], bed_top(ns_[1]))], mort, eo)
+            bed.face([W(s, ns_[0], bed_top(ns_[0])), W(s, ns_[0], bed_top(ns_[0]) + hgt),
+                      W(s_in, ns_[0], bed_top(ns_[0]) + hgt), W(s_in, ns_[0], bed_top(ns_[0]))], mort,
+                     tuple(-x for x in eo))
         # tiles: two rows, canals (concave) + covers (convex)
         rows = [(0.0, 0.40, 0.0), (0.17, 0.40, 0.0)]
-        smin = 0.20 if hips[0] else 0.08
-        smax = L - (0.20 if hips[1] else 0.08)
+        # tiles run right into the hips, where they are cut along the diagonal (s = -n / s = L + n)
+        smin = -front - 0.02 if hips[0] else 0.08
+        smax = L + front + 0.02 if hips[1] else L - 0.08
         k = int((smax - smin) / P)
         s0 = smin + ((smax - smin) - k * P) / 2
         for r, (ss, ln, _) in enumerate(rows):
             lift = 0.016 * (1 - r)
             # slope coordinates: start (inner) at n = n0 + 0.03 + ss*cb
-            na = n0 + 0.03 + ss * cb
-            nb2 = na + ln * cb
+            na0 = n0 + 0.03 + ss * cb
+            nb2 = na0 + ln * cb
 
-            def axis_pt(sl, n, h, r=r, na=na, lift=lift):
+            def axis_pt(sl, n, h, r=r, lift=lift):
                 return W(sl, n, bed_top(n) + h + lift)
             for i in range(k + 1):
                 sc = s0 + i * P
@@ -1655,12 +1675,20 @@ def build_tejadillo():
                             continue
                     else:
                         sc2 = sc
+                    na = na0
+                    if hips[0]:
+                        na = max(na, -sc2 + 0.02)
+                    if hips[1]:
+                        na = max(na, sc2 - L + 0.02)
+                    if na > nb2 - 0.07:
+                        continue
                     ring_a, ring_b = [], []
                     for j in range(nseg + 1):
                         ang = PI * j / nseg
                         ox = math.cos(ang)
                         oy = -math.sin(ang) if conc else math.sin(ang)
-                        taper_a = 1.0 if conc else 0.88
+                        tq = (na - na0) / (nb2 - na0)
+                        taper_a = (1.0 - 0.12 * tq) if conc else (0.88 + 0.12 * tq)
                         taper_b = 0.88 if conc else 1.0
                         ring_a.append((sc2 + ox * rad * taper_a, na, hc + oy * rad * taper_a))
                         ring_b.append((sc2 + ox * rad * taper_b, nb2, hc + oy * rad * taper_b))
@@ -1705,17 +1733,19 @@ def build_tejadillo():
         mb.face([W(s_a, n0, bed_top(n0)), W(s_b, n0, bed_top(n0)), W(s_b, n0, bed_top(n0) + rc + 0.02),
                  W(s_a, n0, bed_top(n0) + rc + 0.02)], mort, tuple(-x for x in eo))
     # hip ridges at the SE and SW corners: cover tiles along the diagonal
+    hip_h = rc + rv + 0.035
     for (cx, cz, dx, dz) in ((RX1, RZ1, 1, 1), (RX0, RZ1, -1, 1)):
-        a = (cx - dx * (-n0), tej_L(n0) - 0.10 + rc + 0.03, cz - dz * (-n0))
-        b = (cx + dx * front, tej_L(front) - 0.10 + rc + 0.03, cz + dz * front)
+        a = (cx - dx * (-n0), tej_L(n0) - 0.10 + hip_h, cz - dz * (-n0))
+        b = (cx + dx * (front + 0.03), tej_L(front + 0.03) - 0.10 + hip_h, cz + dz * (front + 0.03))
         d = sub(b, a)
         Ld = math.sqrt(dot(d, d))
         t = norm(d)
         side = norm(cross((0, 1, 0), t))
         upv = norm(cross(t, side))
-        for k_ in range(3):
-            s0_, s1_ = k_ * Ld / 3 - 0.02, (k_ + 1) * Ld / 3 + 0.04
-            ra, rb = 0.085, 0.075
+        nk = 4
+        for k_ in range(nk):
+            s0_, s1_ = k_ * Ld / nk - 0.02, (k_ + 1) * Ld / nk + 0.04
+            ra, rb = 0.092, 0.08
             ring0 = [add(add(add(a, t, s0_), side, math.cos(PI * j / nseg) * ra), upv, math.sin(PI * j / nseg) * ra + 0.012 * k_)
                      for j in range(nseg + 1)]
             ring1 = [add(add(add(a, t, s1_), side, math.cos(PI * j / nseg) * rb), upv, math.sin(PI * j / nseg) * rb + 0.012 * k_)
@@ -1725,8 +1755,7 @@ def build_tejadillo():
                 mb.face([ring0[j], ring0[j + 1], ring1[j + 1], ring1[j]], tile_m, mid)
             mb.face([add(add(a, t, s1_), upv, 0.012 * k_)] + ring1[::-1], mort, t)
         # mortar under the hip line
-        mb.face([add(a, side, -0.09), add(a, side, 0.09), add(b, side, 0.09), add(b, side, -0.09)][::1], mort,
-                (0, 1, 0))
+
     mb.done()
     bed.done()
 

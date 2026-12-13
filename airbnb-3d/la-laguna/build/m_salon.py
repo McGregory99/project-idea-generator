@@ -172,13 +172,16 @@ class MB:
                     self.face((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]), mat,
                               out=tuple(o), smooth=smooth, col=col)
 
-    def grid(self, P, mat, out, uv=None, smooth=True, close_u=False, col=None):
-        """P[i][j] points; quads between rows i and columns j. out(i, j, centre)->vector or a vector."""
+    def grid(self, P, mat, out, uv=None, smooth=True, close_u=False, col=None, keep=None):
+        """P[i][j] points; quads between rows i and columns j. out(i, j, centre)->vector or a vector.
+        keep(i, j) -> False drops that quad (hidden faces)."""
         ids = [[self.add(p) for p in row] for row in P]
         nr, nc = len(P), len(P[0])
         jmax = nc if close_u else nc - 1
         for i in range(nr - 1):
             for j in range(jmax):
+                if keep is not None and not keep(i, j):
+                    continue
                 j2 = (j + 1) % nc
                 q = (ids[i][j], ids[i + 1][j], ids[i + 1][j2], ids[i][j2])
                 cen = [sum(P[a][b][k] for a, b in ((i, j), (i + 1, j), (i + 1, j2), (i, j2))) / 4 for k in range(3)]
@@ -529,49 +532,63 @@ def make_textures():
         X = (xx + 0.5) / W * 0.85
         Y = (yy + 0.5) / H * 1.35
         a = np.zeros((H, W, 3), np.float32)
-        red = np.array((138, 22, 26), np.float32)
+        red = np.array((128, 22, 26), np.float32)
         a[:] = red
         dist = np.minimum(np.minimum(X, 0.85 - X), np.minimum(Y, 1.35 - Y))
-        navy = np.array((34, 26, 38), np.float32)
-        cream = np.array((226, 206, 172), np.float32)
-        a[(dist > 0.012) & (dist < 0.02)] = cream
-        band = (dist > 0.02) & (dist < 0.095)
+        navy = np.array((38, 28, 44), np.float32)
+        ivory = np.array((206, 186, 152), np.float32)
+        dred = np.array((96, 18, 24), np.float32)
+        # border: thin bands + main navy band with red/ivory lozenges (kotchak)
+        a[(dist > 0.010) & (dist < 0.016)] = ivory
+        a[(dist > 0.016) & (dist < 0.022)] = dred
+        band = (dist > 0.022) & (dist < 0.088)
         a[band] = navy
-        # small red/cream lozenges along the border band
         t = np.where(np.minimum(X, 0.85 - X) < np.minimum(Y, 1.35 - Y), Y, X)
-        ph = (t / 0.055) % 1.0
-        loz = band & (np.abs(ph - 0.5) * 0.055 + np.abs(dist - 0.0575) < 0.022)
-        a[loz] = (170, 40, 34)
-        loz2 = band & (np.abs(ph - 0.5) * 0.055 + np.abs(dist - 0.0575) < 0.009)
-        a[loz2] = cream
-        a[(dist > 0.095) & (dist < 0.103)] = cream
-        a[(dist > 0.103) & (dist < 0.112)] = navy
-        # guls: 4 along the length
-        for k in range(4):
-            gy = 0.255 + k * 0.28
+        ph = (t / 0.05) % 1.0
+        lz = np.abs(ph - 0.5) * 0.05 + np.abs(dist - 0.055)
+        a[band & (lz < 0.02)] = (150, 32, 32)
+        a[band & (lz < 0.012)] = navy
+        a[band & (lz < 0.006)] = ivory
+        a[(dist > 0.088) & (dist < 0.093)] = ivory
+        a[(dist > 0.093) & (dist < 0.100)] = dred
+        a[(dist > 0.100) & (dist < 0.104)] = navy
+        field = dist > 0.104
+        # faint lattice + scattered small stars in the field
+        for k in range(5):
+            gy = 0.215 + k * 0.23
             gx = 0.425
-            dx = np.abs(X - gx) / 0.20
-            dy = np.abs(Y - gy) / 0.11
-            d8 = np.maximum(np.maximum(dx, dy), (dx + dy) / 1.35)
-            a[d8 < 1.0] = cream
-            inner = d8 < 0.86
+            dx = np.abs(X - gx) / 0.205
+            dy = np.abs(Y - gy) / 0.095
+            d8 = np.maximum(np.maximum(dx, dy), (dx + dy) / 1.38)
+            g = field & (d8 < 1.0)
+            a[g] = ivory
+            a[g & (d8 < 0.94)] = navy
+            inner = g & (d8 < 0.88)
             quad = ((X - gx) * (Y - gy)) > 0
-            a[inner & quad] = (150, 30, 30)
-            a[inner & ~quad] = navy
-            dd = dx + dy
-            a[inner & (dd < 0.42)] = cream
-            a[inner & (dd < 0.28)] = (170, 50, 36)
-            a[inner & (dd < 0.1)] = navy
-            # minor gul between
-            if k < 3:
-                my = gy + 0.14
-                dm = np.abs(X - gx) / 0.07 + np.abs(Y - my) / 0.05
-                a[dm < 1.0] = navy
-                a[dm < 0.55] = cream
-                a[dm < 0.3] = (150, 30, 30)
-        # vertical lattice lines through the field
-        field = dist > 0.112
-        a[field & (np.abs(X - 0.425) < 0.004) & (a[..., 0] > 120) & (a[..., 1] < 40)] = (90, 20, 26)
+            a[inner & quad] = (134, 26, 28)
+            a[inner & ~quad] = (52, 34, 50)
+            # hooked motif in each quarter (small stepped diamond)
+            for sx_ in (-1, 1):
+                for sy_ in (-1, 1):
+                    qx, qy = gx + sx_ * 0.095, gy + sy_ * 0.042
+                    dq = np.abs(X - qx) / 0.04 + np.abs(Y - qy) / 0.022
+                    a[inner & (dq < 1.0)] = ivory
+                    a[inner & (dq < 0.6)] = (134, 26, 28) if (sx_ * sy_ < 0) else (60, 40, 58)
+            dd = dx * 0.205 / 0.06 + dy * 0.095 / 0.035
+            a[inner & (dd < 1.0)] = ivory
+            a[inner & (dd < 0.7)] = navy
+            a[inner & (dd < 0.35)] = (170, 60, 40)
+            # minor guls (small crosses) between the main ones and beside them
+            if k < 4:
+                my = gy + 0.115
+                for mx in (gx, gx - 0.21, gx + 0.21):
+                    dm = np.abs(X - mx) / 0.045 + np.abs(Y - my) / 0.03
+                    a[field & (dm < 1.0)] = navy
+                    a[field & (dm < 0.55)] = ivory
+                    a[field & (dm < 0.3)] = (150, 34, 30)
+        # abrash: slightly different red batches along the length
+        abr = 1.0 + 0.06 * np.sin(Y * 9.0 + 1.3) * np.sin(Y * 3.1)
+        a *= abr[..., None]
         a *= (1 + _lowfreq(rs, H, W, 7, 0.08))[..., None]
         a += rs.normal(0, 7, (H, W, 1))
         im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))
@@ -920,8 +937,9 @@ def build_materials():
     M['tv'] = m_var('tv_marco', '#151517', 0.08, 10.0, rough=0.3)
     M['screen'] = MAT('tv_pantalla', lambda nb: nb.mix(nb.maprange(nb.sep(nb.uv())[0], 0.0, 1.0), '#0a0b0e', '#191b21'), 0.1)
     M['glass'] = material('sal_vidrio', '#b8c6cc', rough=0.05, atlas='glass')
+    # a baked mirror cannot reflect: paint it as the dim lilac hall it would show (darker low, lighter high)
     M['mirror'] = MAT('espejo', lambda nb: nb.mix(nb.noise(nb.pos(), 2.0, 2.0), nb.ramp(nb.maprange(nb.height(), 0.5, 2.1), [
-        (0.0, '#8c9496'), (0.5, '#b5bcbd'), (1.0, '#a3abad')]), '#c9cfcf'), 0.05)
+        (0.0, '#5f5a62'), (0.25, '#7c7480'), (0.7, '#a39aa6'), (1.0, '#b3abb5')]), '#8e8a90'), 0.05)
     M['books'] = MAT('libros', lambda nb: nb.mix(nb.math(nb.noise(nb.pos(), 40.0, 3.0), 0.3, 'MULTIPLY'),
                                                 nb.attr('Col'), '#141010', blend='MULTIPLY'), 0.7)
     M['paper_w'] = m_var('papel_blanco', '#ecebe6', 0.03, 20.0)
@@ -1028,7 +1046,7 @@ def kitchen(M):
         ring.append((KF + 0.012, door_y + math.sin(a) * 0.19, wm + math.cos(a) * 0.19))
     mb.tube(ring, 0.026, M['chrome'], sides=10, squash=(0.6, 1.0))
     mb.push(TR(KF + 0.008, door_y, wm) @ RZ(-PI / 2))
-    mb.lathe(0, 0, 0, [(0.17, 0.0), (0.12, -0.012), (0.0, -0.02)], M['glass_d'], n=24)
+    mb.lathe(0, 0, 0, [(0.17, 0.0), (0.12, 0.012), (0.0, 0.02)], M['glass_d'], n=24)
     mb.pop()
     mb.box(KF + 0.0045, KF + 0.009, yb + 0.745, yb + 0.835, wz0 + 0.03, wz1 - 0.03, M['white_app'], skip='x')
     mb.box(KF + 0.009, KF + 0.012, yb + 0.76, yb + 0.82, wz1 - 0.20, wz1 - 0.04, M['white'], skip='x')
@@ -1246,12 +1264,19 @@ def sofa(M):
         a, b = prof[j], prof[min(j + 1, nprof - 1)]
         dz, dy = b[0] - a[0], b[1] - a[1]
         return (0, -dz, dy) if (dz or dy) else (0, 1, 0)
-    # outward for CCW (z right, y up) travelled up the front, back over the top, down the back:
-    mb.grid(P, M['slip'], out=lambda i, j, c: _prof_out(prof, j))
     # quilted throw: offset of the profile over seat + back, from the hem (y 0.11) to the back (y 0.72)
     itop = max(range(nprof), key=lambda i: prof[i][1])
     i0 = next(i for i in range(nprof) if prof[i][1] >= 0.105)
     i1 = max(i for i in range(itop, nprof) if prof[i][1] >= 0.70)
+
+    def body_keep(i, j):
+        if 1 <= i <= len(xs) - 3 and i0 <= j < i1:
+            return False                      # under the throw
+        if prof[j][0] < -0.43 and prof[min(j + 1, nprof - 1)][0] < -0.43 and prof[j][1] < 0.78:
+            return False                      # back panel facing the wall (2.5 cm gap)
+        return True
+    # outward for CCW (z right, y up) travelled up the front, back over the top, down the back:
+    mb.grid(P, M['slip'], out=lambda i, j, c: _prof_out(prof, j), keep=body_keep)
     tp = offset_poly(prof[i0:i1 + 1], 0.012)
     tl = arc_len(tp)
     xs2 = [-inner + 0.004 + (2 * inner - 0.008) * i / 40 for i in range(41)]
@@ -1268,10 +1293,16 @@ def sofa(M):
     mb.grid(P2, M['quilt'], out=lambda i, j, c: _prof_out(tp, j), uv=UV2)
     # throw flaps over the arms
     for sg in (-1, 1):
+        # hugs the arm (rbox r .085, flare + bulge) with a few mm of gap, short drop on the outside
         R = 0.085 + 0.012
-        xi = sg * (inner - 0.012)
-        xo = sg * (ax + 0.105 + 0.022 + 0.012)
-        yt = 0.62 + 0.024
+        xi = sg * (inner - 0.010)
+        xo = sg * (ax + 0.105 + 0.022 + 0.006)
+        yt = 0.62 + 0.019
+
+        def x_out(y):
+            fl = 0.022 * max(0.0, (y - 0.36) / 0.26) ** 2
+            bu = 0.012 * max(0.0, 1 - ((y - 0.31) / 0.225) ** 2)
+            return sg * (ax + 0.105 + fl + bu + 0.006)
         sec = [(xi, 0.455), (xi, yt - R)]
         for k in range(1, 6):
             a = PI / 2 * k / 6
@@ -1280,7 +1311,7 @@ def sofa(M):
         for k in range(1, 6):
             a = PI / 2 * k / 6
             sec.append((xo - sg * R + sg * R * math.sin(a), yt - R * (1 - math.cos(a))))
-        sec += [(xo, yt - R), (xo, 0.40)]
+        sec += [(xo, yt - R), (x_out(0.52), 0.52), (x_out(0.48), 0.48)]
         sl = arc_len(sec)
         zs = [-0.40 + 0.815 * i / 16 for i in range(17)]
         P3, UV3 = [], []
@@ -1553,7 +1584,8 @@ def tv_vitrine(M):
     tv.box(-0.10, 0.10, -0.12, 0.12, 0.0, 0.03, M['dark'], skip='z')
     tv.build(0.20, FL + 1.62, 1.20, -PI / 2, dens=0.9)
     # display cabinet (vitrine): photo 31 has it in the SE corner, but that corner is the 'salon' tour
-    # stop (eye at x -0.05 z 1.55), so it stands against the east wall north of the table (as in v2)
+    # stop (eye at x -0.05 z 1.55) and on the east wall it would hide the glowing NE floor lamp from
+    # there, so it stands against the west (terracotta) wall between the kitchen and the window
     v = MB('sal_vitrina')
     W, D = 0.60, 0.38
     hw, hd = W / 2, D / 2
@@ -1602,11 +1634,11 @@ def tv_vitrine(M):
     v.lathe(0.0, 0.44, -0.03, [(0.0, 0.0), (0.10, 0.0), (0.12, 0.012), (0.12, 0.05), (0.0, 0.05)], M['ceramic'], n=20)
     v.lathe(0.0, 1.335, 0.0, [(0.0, 0.0), (0.05, 0.0), (0.09, 0.03), (0.12, 0.07), (0.115, 0.075), (0.085, 0.035), (0.0, 0.02)],
             M['skin_dark'], n=24)
-    v.build(VX, FL, VZ, -PI / 2, dens=1.0)
+    v.build(VX, FL, VZ, PI / 2, dens=1.0)
     g = MB('sal_vitrina_vidrio')
     for (x0, x1) in ((-hw + 0.055, -0.038), (0.038, hw - 0.055)):
         g.panel(x0, x1, 0.495, 1.19, hd + 0.005, M['glass'])
-    g.build(VX, FL, VZ, -PI / 2, kind='glass')
+    g.build(VX, FL, VZ, PI / 2, kind='glass')
     # wooden pelmet over the entrance door (inside, photo 28)
     p = MB('sal_cenefa')
     pw = 1.62
@@ -1625,7 +1657,7 @@ def tv_vitrine(M):
 # CEILING FAN with round light (photos 15 18 22)
 # =================================================================================================
 FANX, FANZ = -1.64, -0.80
-VX, VZ = 0.24 - 0.02 - 0.19, -2.70     # vitrine centre (east wall)
+VX, VZ = -3.48 + 0.02 + 0.19, -2.00     # vitrine centre (west wall, faces east)
 
 
 def ceiling_fan(M):
@@ -1636,7 +1668,7 @@ def ceiling_fan(M):
             (0.25, 0.006), (0.24, 0.0)]
     f.lathe(0, TOP - 0.44, 0, list(reversed(prof)), M['fan'], n=40)
     f.lathe(0, TOP - 0.44, 0, [(0.0, -0.012), (0.12, -0.009), (0.2, -0.004), (0.241, 0.001)], M['diffuser'], n=40)
-    f.build(FANX, 0, FANZ, 0.0, dens=0.9)
+    f.build(FANX, 0, FANZ, 0.0, grp='ceil', dens=0.9)          # hidden with the ceilings in the cutaway
     lamp(FANX, TOP - 0.47, FANZ, '#ffd2a0', 70.0, moods=('noche',), kind='AREA', size=0.42, name='sal_lamp_techo',
          glow=(0.7, '#ffe6c4'))
     lamp(FANX, TOP - 0.47, FANZ, '#ffd2a0', 18.0, moods=('tarde',), kind='AREA', size=0.42, name='sal_lamp_techo_t')
@@ -1727,8 +1759,8 @@ def hall(M):
         L.lathe(0, 0, 0, lp, M['lantern'], n=28)
         L.tube([(0, 0.17, 0), (0, TOP - 2.56 - 0.0, 0)], 0.003, M['cord'], sides=6)
         L.cyl(0, TOP - 2.56 - 0.02, 0, 0.04, 0.03, M['ceil_rose'], n=16, top=False, bot=True)
-        L.build(lx, 2.56, lz, 0.0, dens=0.9)
-        lamp(lx, 2.56, lz, '#ffc1b0', 16.0, radius=0.08, moods=('noche',), name='sal_lamp_farol',
+        L.build(lx, 2.56, lz, 0.0, grp='ceil', dens=0.9)
+        lamp(lx, 2.56, lz, '#ffc1b0', 22.0, radius=0.08, moods=('noche',), name='sal_lamp_farol',
              glow=(0.55, '#ffc6cc'))
     # gilt cane armchair with olive velvet (photo 36) beside the living-room door
     armchair(M, -1.98, -3.62 - 0.33, PI)
@@ -1800,7 +1832,7 @@ def pictures(M):
             (0.06, 0.006)]
     p.frame(W, H, prof, M['gold'], cy=0.0)
     mat_window(p, W, H, 0.058, 0.035, M['mat_pp'], M['print_win'], cy=0.0)
-    p.build(0.24, FL + 1.80, VZ, -PI / 2, dens=1.0)
+    p.build(0.24, FL + 1.78, -2.55, -PI / 2, dens=1.0)
 
 
 # =================================================================================================

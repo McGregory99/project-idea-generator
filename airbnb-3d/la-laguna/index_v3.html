@@ -225,9 +225,12 @@ const FOG={fogC:null,fogR:null,cen:null};{const u=U();Object.assign(FOG,u)}  // 
 
 const atlasVS=`varying vec2 vUv;varying vec3 vW;varying float vD;
 void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 mv=viewMatrix*w;vD=-mv.z;gl_Position=projectionMatrix*mv;}`;
-const atlasFS=`uniform sampler2D tA,tB;uniform float k,op;varying vec2 vUv;varying vec3 vW;varying float vD;${GL_FOG}
-void main(){vec3 c=mix(texture2D(tA,vUv).rgb,texture2D(tB,vUv).rgb,k);gl_FragColor=vec4(fogit(c,vW,vD),op);}`;
-function atlasMat(){return new THREE.ShaderMaterial({uniforms:{tA:{value:null},tB:{value:null},k:{value:0},op:{value:1},...FOG},vertexShader:atlasVS,fragmentShader:atlasFS})}
+const atlasFS=`uniform sampler2D alb,iA,iB;uniform float k,op,sA,sB,ex,sat,LK,LL;uniform vec3 tint;varying vec2 vUv;varying vec3 vW;varying float vD;${GL_ACES}${GL_FOG}
+vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
+vec3 dec(vec3 v,float s){return s*(exp2(v*LL)-1.)/LK;}
+void main(){vec3 L=mix(dec(texture2D(iA,vUv).rgb,sA),dec(texture2D(iB,vUv).rgb,sB),k);
+ gl_FragColor=vec4(fogit(grade(lin(texture2D(alb,vUv).rgb)*L,tint,ex,sat),vW,vD),op);}`;
+function atlasMat(){return new THREE.ShaderMaterial({uniforms:{alb:{value:null},iA:{value:null},iB:{value:null},sA:{value:1},sB:{value:1},k:{value:0},op:{value:1},ex:{value:1},sat:{value:1},tint:{value:new THREE.Vector3(1,1,1)},LK:{value:512},LL:{value:Math.log2(513)},...FOG},vertexShader:atlasVS,fragmentShader:atlasFS})}
 
 const vegVS=`attribute vec3 alb;attribute vec3 i0;attribute vec3 i1;attribute vec3 i2;attribute float wind;attribute float tex;
 uniform vec3 w;uniform float time,windA;varying vec3 vA;varying vec3 vI;varying vec3 vW;varying float vD;varying vec2 vUv;varying float vTex;varying float vIn;
@@ -248,9 +251,9 @@ void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));vec3 v=normalize(cameraPo
  float a=mix(.14,.75,f)*op;vec3 c=mix(vec3(.10,.13,.15),sky,.55+.45*f);gl_FragColor=vec4(fogit(c,vW,vD),a);}`;
 
 const skyVS=`varying vec3 vDir;void main(){vDir=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;vec4 p=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);gl_Position=p.xyww;}`;
-const skyFS=`uniform sampler2D pA,pB;uniform float pk,yaw;uniform vec3 top,hor;uniform float has;varying vec3 vDir;
+const skyFS=`uniform sampler2D pA,pB;uniform float pk,yaw,gain;uniform vec3 top,hor;uniform float has;varying vec3 vDir;
 vec2 eq(vec3 d){return vec2(atan(d.z,d.x)/6.2831853+.5+yaw,asin(clamp(d.y,-1.,1.))/3.1415926+.5);}
-void main(){vec3 d=normalize(vDir);vec3 g=mix(hor,top,smoothstep(-.02,.5,d.y));vec3 c=has>.5?mix(texture2D(pA,eq(d)).rgb,texture2D(pB,eq(d)).rgb,pk):g;gl_FragColor=vec4(c,1.);}`;
+void main(){vec3 d=normalize(vDir);vec3 g=mix(hor,top,smoothstep(-.02,.5,d.y));vec3 c=has>.5?mix(texture2D(pA,eq(d)).rgb,texture2D(pB,eq(d)).rgb,pk):g;gl_FragColor=vec4(min(c*gain,1.),1.);}`;
 
 const glowVS=`attribute vec3 color;attribute float size;attribute vec3 mask;uniform vec3 w;uniform float px,time;varying vec3 vC;varying float vA;
 void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;float a=dot(mask,w);vA=a*(.88+.12*sin(time*2.+position.x*5.+position.z*3.));vC=color;gl_PointSize=a<.01?0.:size*px/max(-mv.z,.2);}`;
@@ -270,14 +273,14 @@ let MAN=null,BUF=null;
 const ATL={},PANO={},tex={};       // tex[mood] = {ext,int,pano}
 const meshes={atlas:[],roof:[],ceil:[],caps:[],glass:[]};
 let vegMat=null,glassMat=null,glowMat=null,skyMat=null;
-const lookOf=m=>{const L=(MAN&&MAN.look&&MAN.look[m])||{};return{ex:2**((L.exp&&L.exp.ext)||0),exi:2**((L.exp&&L.exp.int)||0),tint:L.tint||[1,1,1],sat:L.sat||1,fog:L.fog||({dia:'#c9d6df',tarde:'#e6b799',noche:'#1b2536'})[m],haze:L.haze||[60,400]}};
+const lookOf=m=>{const L=(MAN&&MAN.look&&MAN.look[m])||{};return{ev:{ext:(L.exp&&L.exp.ext)||0,int:(L.exp&&L.exp.int)||0},irs:L.irs||{},tint:L.tint||[1,1,1],sat:L.sat||1,fog:L.fog||({dia:'#c9d6df',tarde:'#e6b799',noche:'#1b2536'})[m],haze:L.haze||[60,400]}};
 
 function deq(m){return new THREE.BufferAttribute(new Uint16Array(BUF,m.pos.off,m.verts*3),3,true)}
 function placeQ(o,m){o.position.set(...m.pos.min);o.scale.set(m.pos.max[0]-m.pos.min[0],m.pos.max[1]-m.pos.min[1],m.pos.max[2]-m.pos.min[2])}
 function idx(m){return new THREE.BufferAttribute(m.idx.type==='u16'?new Uint16Array(BUF,m.idx.off,m.idx.count):new Uint32Array(BUF,m.idx.off,m.idx.count),1)}
 function build(){
  for(const m of MAN.meshes){const g=new THREE.BufferGeometry();g.setAttribute('position',deq(m));g.setIndex(idx(m));let o;
-  if(m.kind==='atlas'){g.setAttribute('uv',new THREE.BufferAttribute(new Uint16Array(BUF,m.uv.off,m.verts*2),2,true));const mat=atlasMat();mat.userData.atlas=m.atlas;o=new THREE.Mesh(g,mat);meshes.atlas.push(o);if(m.grp==='roof')meshes.roof.push(o);if(m.grp==='ceil')meshes.ceil.push(o)}
+  if(m.kind==='atlas'){g.setAttribute('uv',new THREE.BufferAttribute(new Uint16Array(BUF,m.uv.off,m.verts*2),2,true));const mat=atlasMat();mat.userData.atlas=m.atlas;const K=(MAN.atlas_fmt&&MAN.atlas_fmt.K)||512;mat.uniforms.LK.value=K;mat.uniforms.LL.value=Math.log2(1+K);o=new THREE.Mesh(g,mat);meshes.atlas.push(o);if(m.grp==='roof')meshes.roof.push(o);if(m.grp==='ceil')meshes.ceil.push(o)}
   else if(m.kind==='veg'){const s=m.col.stride,L=m.col.layout;const ib=new THREE.InterleavedBuffer(new Uint8Array(BUF,m.col.off,m.verts*s),s);
    let k=0;const at={};for(const name of L){const n=name.startsWith('alb3')||name.startsWith('irr3')?3:1;at[name]=k;k+=n}
    g.setAttribute('alb',new THREE.InterleavedBufferAttribute(ib,3,at.alb3,true));MAN.moods.forEach((md,i)=>g.setAttribute('i'+i,new THREE.InterleavedBufferAttribute(ib,3,at['irr3_'+md],true)));
@@ -296,12 +299,16 @@ function build(){
   glowMat=new THREE.ShaderMaterial({uniforms:{w:{value:new THREE.Vector3(1,0,0)},px:{value:500},time:{value:0}},vertexShader:glowVS,fragmentShader:glowFS,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
   const pts=new THREE.Points(g,glowMat);pts.renderOrder=5;pts.frustumCulled=false;scene.add(pts)}
  // sky
- skyMat=new THREE.ShaderMaterial({uniforms:{pA:{value:null},pB:{value:null},pk:{value:0},yaw:{value:(MAN.notes&&MAN.notes.pano_yaw)||0},has:{value:0},top:{value:new THREE.Vector3(.45,.62,.82)},hor:{value:new THREE.Vector3(.8,.85,.9)}},vertexShader:skyVS,fragmentShader:skyFS,depthWrite:false,side:THREE.BackSide});
+ skyMat=new THREE.ShaderMaterial({uniforms:{pA:{value:null},pB:{value:null},pk:{value:0},yaw:{value:(MAN.notes&&MAN.notes.pano_yaw)||0},has:{value:0},gain:{value:1},top:{value:new THREE.Vector3(.45,.62,.82)},hor:{value:new THREE.Vector3(.8,.85,.9)}},vertexShader:skyVS,fragmentShader:skyFS,depthWrite:false,side:THREE.BackSide});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(1500,48,24),skyMat);sky.renderOrder=-10;sky.frustumCulled=false;scene.add(sky);window.__sky=sky}
 
-async function loadMood(md){if(tex[md])return tex[md].p;const o={};const big=!small;
- o.p=(async()=>{const suf=big?'':'-m';const A=MAN.atlases||{};const jobs=[];
-  for(const a in A){jobs.push(loadTex(ESC+(big?A[a][md]:A[a][md].replace('.webp',suf+'.webp'))).catch(()=>loadTex(ESC+A[a][md])).then(t=>o[a]=t))}
+const ALB={};let albP=null;
+function sfx(f){return small?f.replace('.webp','-m.webp'):f}
+function loadAlb(){if(albP)return albP;const A=MAN.atlases||{};
+ albP=Promise.all(Object.keys(A).map(a=>loadTex(ESC+sfx(A[a].alb)).catch(()=>loadTex(ESC+A[a].alb)).then(t=>ALB[a]=t)));return albP}
+async function loadMood(md){if(tex[md])return tex[md].p;const o={};
+ o.p=(async()=>{const A=MAN.atlases||{};const jobs=[loadAlb()];
+  for(const a in A){const f=A[a].irr[md];jobs.push(loadTex(ESC+sfx(f)).catch(()=>loadTex(ESC+f)).then(t=>o[a]=t))}
   if(MAN.pano&&MAN.pano[md])jobs.push(loadTex(ESC+MAN.pano[md]).then(t=>{t.wrapS=THREE.RepeatWrapping;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;o.pano=t}).catch(()=>{}));
   await Promise.all(jobs);o.ready=true;return o})();
  tex[md]=o;return o.p}
@@ -311,9 +318,14 @@ async function loadMood(md){if(tex[md])return tex[md].p;const o={};const big=!sm
 function freeMoods(){for(const md of MOODS){const o=tex[md];if(md===mood||!o||!o.ready)continue;for(const k in o){const t=o[k];if(t&&t.isTexture)t.dispose()}}}
 let mood='dia',mFrom='dia',mT=1;const W3=new THREE.Vector3();
 function wOf(a,b,k){const v=new THREE.Vector3();v.setComponent(MOODS.indexOf(a),1-k);v.setComponent(MOODS.indexOf(b),v.getComponent(MOODS.indexOf(b))+k);return v}
+const EVB={ext:0,int:0},GR={tint:[1,1,1],sat:1};
 function applyMood(){const a=mFrom,b=mood,e=ease(mT),La=lookOf(a),Lb=lookOf(b),ta=tex[a],tb=tex[b];
- for(const o of meshes.atlas){const u=o.material.uniforms,at=o.material.userData.atlas;u.tA.value=(ta&&ta[at])||(tb&&tb[at]);u.tB.value=(tb&&tb[at])||u.tA.value;u.k.value=e}
- const w=wOf(a,b,e);if(vegMat){const u=vegMat.uniforms;u.w.value.copy(w);u.ex.value.set(La.ex+(Lb.ex-La.ex)*e,La.exi+(Lb.exi-La.exi)*e);u.tint.value.set(...La.tint.map((x,i)=>x+(Lb.tint[i]-x)*e));u.sat.value=La.sat+(Lb.sat-La.sat)*e}
+ for(const k of['ext','int'])EVB[k]=La.ev[k]+(Lb.ev[k]-La.ev[k])*e;GR.tint=La.tint.map((x,i)=>x+(Lb.tint[i]-x)*e);GR.sat=La.sat+(Lb.sat-La.sat)*e;
+ for(const o of meshes.atlas){const u=o.material.uniforms,at=o.material.userData.atlas;u.alb.value=ALB[at]||null;
+  u.iA.value=(ta&&ta[at])||(tb&&tb[at]);u.iB.value=(tb&&tb[at])||u.iA.value;u.sA.value=(ta&&ta[at]?La:Lb).irs[at]||1;u.sB.value=(tb&&tb[at]?Lb:La).irs[at]||1;u.k.value=e;
+  u.tint.value.set(...GR.tint);u.sat.value=GR.sat}
+ const w=wOf(a,b,e);if(vegMat){const u=vegMat.uniforms;u.w.value.copy(w);u.tint.value.set(...GR.tint);u.sat.value=GR.sat}
+ expo(0);
  if(glowMat)glowMat.uniforms.w.value.copy(w);
  const fa=hexV(La.fog),fb=hexV(Lb.fog);FOG.fogC.value.copy(fa.lerp(fb,e));const h0=La.haze,h1=Lb.haze;FOG.fogR.value.set(80,600,h0[0]+(h1[0]-h0[0])*e,h0[1]+(h1[1]-h0[1])*e);
  for(const m of [skyMat,glassMat]){if(!m)continue;const u=m.uniforms;u.pA.value=(ta&&ta.pano)||(tb&&tb.pano)||null;u.pB.value=(tb&&tb.pano)||u.pA.value;u.pk.value=e;if(u.has)u.has.value=u.pA.value?1:0;if(m===skyMat){u.hor.value.copy(FOG.fogC.value);u.top.value.copy(hexV(({dia:'#5d8fc9',tarde:'#3d4f86',noche:'#060b18'})[b]))}}
@@ -323,6 +335,23 @@ async function setMood(k,instant){if(!MOODS.includes(k))k='dia';if(k===mood&&mT>
  if(!tex[k]||!tex[k].ready){btn.setAttribute('aria-busy','true');await loadMood(k);btn.removeAttribute('aria-busy')}
  const prev=mood;mFrom=instant||reduce?k:prev;mood=k;mT=instant||reduce?1:0;applyMood();if(mT>=1)freeMoods()}
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{act();setMood(b.dataset.t)}));
+
+/* ============ exposure: baked per-atlas values for the model view, metered like a camera at eye level ============ */
+let eyeW=0,evEye=0,evEyeT=0,meterN=0;const MW=40,MH=24,mrt=new THREE.WebGLRenderTarget(MW,MH),mpx=new Uint8Array(MW*MH*4);
+const inHouse=p=>p.x>-3.75&&p.x<3.75&&p.z>-6.55&&p.z<2.05&&p.y<3;
+function evRange(){return[Math.min(EVB.ext,EVB.int)-1.5,Math.max(EVB.ext,EVB.int)+2.5]}
+function eyeExposureGuess(){evEye=evEyeT=inHouse(cam.position)?EVB.int:EVB.ext+1}
+function meter(){ren.setRenderTarget(mrt);ren.render(scene,cam);ren.setRenderTarget(null);ren.readRenderTargetPixels(mrt,0,0,MW,MH,mpx);
+ let s=0,ws=0;for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=(y*MW+x)*4,r=mpx[i]/255,g=mpx[i+1]/255,b=mpx[i+2]/255;
+  const l=Math.max(.2126*r*r+.7152*g*g+.0722*b*b,.002),dx=(x+.5)/MW-.5,dy=(y+.5)/MH-.5,w=Math.max(.15,1-Math.hypot(dx*1.3,dy*1.6)*1.5);s+=w*Math.log2(l);ws+=w}
+ const err=Math.log2(.15)-s/ws,[lo,hi]=evRange();evEyeT=Math.max(lo,Math.min(hi,evEyeT+err*.55))}
+function expo(dt){const tgt=eye&&!fly?1:0;eyeW=dt?eyeW+(tgt-eyeW)*(reduce?1:1-Math.exp(-dt*3)):eyeW;
+ if(eye&&!fly&&dt&&++meterN%5===0)meter();
+ if(dt)evEye+=(evEyeT-evEye)*(reduce?1:1-Math.exp(-dt*2.2));
+ const ev={ext:EVB.ext+(evEye-EVB.ext)*eyeW,int:EVB.int+(evEye-EVB.int)*eyeW};
+ for(const o of meshes.atlas)o.material.uniforms.ex.value=2**ev[o.material.userData.atlas];
+ if(vegMat)vegMat.uniforms.ex.value.set(2**ev.ext,2**ev.int);
+ if(skyMat)skyMat.uniforms.gain.value=Math.max(1,Math.min(2.5,2**((ev.ext-EVB.ext)*.45)))}
 
 /* ============ roof (cutaway) ============ */
 let roofT=0,roofTo=0;const rb=$('#roof');
@@ -364,7 +393,7 @@ let eye=false,eyeFov=62;const EYE_D=.05;
 function eyeBtn(){const b=$('#eye');b.setAttribute('aria-pressed',eye);$('#eye-t').textContent=eye?'Volver a la maqueta':'Mirar a pie'}
 function enterEye(z){if(!z.e)return;act();eye=true;document.body.classList.add('eye');eyeBtn();setRoof(false);
  Object.assign(ctl,{minDistance:.01,maxDistance:400,maxPolarAngle:2.6});const p=V3(z.e[0],z.e[1],z.e[2]),t=V3(z.e[3],z.e[4],z.e[5]);flyTo(p,t,1500,false,eyeFov,()=>{const d=t.clone().sub(p).normalize();ctl.target.copy(p).addScaledVector(d,EYE_D);
-  Object.assign(ctl,{minDistance:EYE_D*.99,maxDistance:EYE_D*1.01,enablePan:false,enableZoom:false,rotateSpeed:-.32,minPolarAngle:.35,maxPolarAngle:2.55,enableDamping:true});cam.near=.03;cam.updateProjectionMatrix();startWalk()})}
+  Object.assign(ctl,{minDistance:EYE_D*.99,maxDistance:EYE_D*1.01,enablePan:false,enableZoom:false,rotateSpeed:-.32,minPolarAngle:.35,maxPolarAngle:2.55,enableDamping:true});cam.near=.03;cam.updateProjectionMatrix();eyeExposureGuess();startWalk()})}
 function exitEye(fly=true){if(!eye)return;eye=false;stopWalk();document.body.classList.remove('eye');eyeBtn();Object.assign(ctl,ORBIT);cam.near=.1;cam.updateProjectionMatrix();
  if(fly&&cur){if(cur.in)setRoof(true);flyTo(...zoneCam(cur),1300,false,baseFov())}else{fovTo=baseFov()}}
 $('#eye').addEventListener('click',()=>{if(!cur)return;eye?exitEye(true):enterEye(cur)});
@@ -468,7 +497,7 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
  if(roofT!==roofTo){roofT=reduce?roofTo:roofT<roofTo?Math.min(roofTo,roofT+dt/.8):Math.max(roofTo,roofT-dt/.8);applyRoof()}
  if(!reduce){if(vegMat)vegMat.uniforms.time.value=t;if(glowMat)glowMat.uniforms.time.value=t;if(!cur&&!fly&&!eye&&now-lastAct>15000)ctl.autoRotate=true}
  if(glowMat)glowMat.uniforms.px.value=innerHeight*ren.getPixelRatio()/(2*Math.tan(cam.fov*PI/360));
- if(eye)walk(dt);ctl.update();viewOffset(dt);if(window.__sky)window.__sky.position.copy(cam.position);ren.render(scene,cam);labels();
+ if(eye)walk(dt);ctl.update();expo(dt);viewOffset(dt);if(window.__sky)window.__sky.position.copy(cam.position);ren.render(scene,cam);labels();
  if(first){first=false;const ld=$('#load');ld.style.opacity=0;setTimeout(()=>ld.remove(),900)}}
 
 async function start(){
