@@ -9,10 +9,14 @@ Layout (web coords, floor FL = 0.15, ceiling 2.95) - wall faces this module furn
   hall:        z -4.89..-3.62, x -3.48..0.24, open alcove x -3.48..-2.31 up to z=-6.28
 Openings respected: west-wall window z -3.2..-2.4 (sill y 1.25), south-wall window x -3.3..-2.55 (the
 fridge stands in front of it, as in the real flat), east-wall window z -0.6..0.6 (dining table under it).
+Kept clear: the SE corner (web tour stop 'salon', eye ~(-0.05, 1.7, 1.55)) - so the glazed vitrine of
+photo 31 stands on the west wall between the kitchen run and the window instead.
+Ceiling-hung pieces (fan, paper lanterns) are grp='ceil' so they disappear with the ceilings in the cutaway.
 
 Everything is built here; nothing is imported from other m_* modules. Extra textures (figurative prints,
 rugs) are drawn with PIL into build/tex/sal_*.png on first build (deterministic).
-Set SAL_CTX=1 to add preview-only context (accent paint, skirting, doors) when m_casa is not loaded.
+Set SAL_CTX=1 to add preview-only context (accent paint, skirting, doors) when previewing with _proxy_casa
+(objects kind='helper', never exported); not needed with the real m_casa.
 """
 import os, math, random
 import numpy as np
@@ -1291,6 +1295,15 @@ def sofa(M):
         P2.append(row)
         UV2.append(urow)
     mb.grid(P2, M['quilt'], out=lambda i, j, c: _prof_out(tp, j), uv=UV2)
+    # side edges of the throw: close the 12 mm gap down to the slipcover (reads as fabric thickness)
+    for (row, sgn) in ((P2[0], -1), (P2[-1], 1)):
+        xe = row[0][0]
+        base = []
+        for k in range(len(tp)):
+            z, y = prof[i0 + k]
+            dy, dz = seat_dip(xe, z, y)
+            base.append((xe, y + dy, z + dz))
+        mb.grid([base, row], M['quilt'], out=(sgn, 0, 0), uv=[[(p_[2], p_[1]) for p_ in base], [(p_[2], p_[1]) for p_ in row]])
     # throw flaps over the arms
     for sg in (-1, 1):
         # hugs the arm (rbox r .085, flare + bulge) with a few mm of gap, short drop on the outside

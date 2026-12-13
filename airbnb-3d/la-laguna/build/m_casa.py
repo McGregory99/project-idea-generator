@@ -1733,7 +1733,7 @@ def build_tejadillo():
         mb.face([W(s_a, n0, bed_top(n0)), W(s_b, n0, bed_top(n0)), W(s_b, n0, bed_top(n0) + rc + 0.02),
                  W(s_a, n0, bed_top(n0) + rc + 0.02)], mort, tuple(-x for x in eo))
     # hip ridges at the SE and SW corners: cover tiles along the diagonal
-    hip_h = rc + rv + 0.035
+    hip_h = rc + rv - 0.005
     for (cx, cz, dx, dz) in ((RX1, RZ1, 1, 1), (RX0, RZ1, -1, 1)):
         a = (cx - dx * (-n0), tej_L(n0) - 0.10 + hip_h, cz - dz * (-n0))
         b = (cx + dx * (front + 0.03), tej_L(front + 0.03) - 0.10 + hip_h, cz + dz * (front + 0.03))
@@ -1754,6 +1754,8 @@ def build_tejadillo():
                 mid = add(tuple(x * math.cos(PI * (j + 0.5) / nseg) for x in side), upv, math.sin(PI * (j + 0.5) / nseg))
                 mb.face([ring0[j], ring0[j + 1], ring1[j + 1], ring1[j]], tile_m, mid)
             mb.face([add(add(a, t, s1_), upv, 0.012 * k_)] + ring1[::-1], mort, t)
+            if k_ == 0:
+                mb.face([add(add(a, t, s0_), upv, 0.0)] + ring0, tile_m, tuple(-x for x in t))
         # mortar under the hip line
 
     mb.done()

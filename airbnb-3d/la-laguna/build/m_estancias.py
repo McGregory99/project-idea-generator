@@ -850,7 +850,7 @@ def vanity(M_, x0, x1, zw):
     parts.append(cyl(0.02, 0.022, 0.10, M_['chrome'], cx, FL + H + 0.06, fz, n=16, name=P + 'grifo_cuerpo'))
     parts.append(tube([(cx, FL + H + 0.15, fz), (cx, FL + H + 0.175, fz + 0.03), (cx, FL + H + 0.17, fz + 0.09),
                        (cx, FL + H + 0.14, fz + 0.12)], 0.011, M_['chrome'], 'grifo_cano', n=10))
-    parts.append(beam((cx, FL + H + 0.165, fz - 0.005), (cx, FL + H + 0.19, fz - 0.09), 0.018, 0.008, M_['chrome'], 'grifo_maneta'))
+    parts.append(beam((cx, FL + H + 0.165, fz - 0.005), (cx, FL + H + 0.205, fz - 0.045), 0.018, 0.008, M_['chrome'], 'grifo_maneta'))
     merge(parts, 'grifo')
     # bottles on the counter
     lathe([(0.0, 0.0), (0.034, 0.0), (0.036, 0.01), (0.036, 0.14), (0.03, 0.16), (0.012, 0.17), (0.012, 0.19), (0.0, 0.19)],
@@ -1384,8 +1384,10 @@ def porche(M_):
     console(M_, -0.15, 2.29)
     box(0.62, 0.012, 0.40, M_['doormat'], -1.40, PF + 0.001, 2.67, bevel=0.004, name=P + 'felpudo')   # past the step
     octagonal_table(M_, 0.72, 2.66)
-    painting(M_, -2.292, 1.34, 2.10)
-    wall_ornament(M_, -0.30, 1.50, 2.10)   # between the W1 trim (x -2.50) and the door architrave (x -2.085)
+    # photos 09/16 hang it on the facade between window and door, but there m_casa's open W1 shutter (150 deg)
+    # covers it; it goes on the east-facing wall E1 (x = 0.42) south of the W2 shutters, seen from the porch
+    painting(M_, 0.42, 1.28, 1.52, ry=PI / 2)
+    wall_ornament(M_, -0.30, 1.50, 2.10)   # iron scroll under the entrance wall lantern (photo 14)
     # ---- decor by the arcade pillar (photos 10/14/23) ----
     lathe([(0.0, 0.0), (0.09, 0.0), (0.13, 0.05), (0.19, 0.22), (0.2, 0.32), (0.17, 0.48), (0.12, 0.56), (0.11, 0.6),
            (0.125, 0.62), (0.115, 0.63), (0.095, 0.6), (0.09, 0.4), (0.0, 0.38)], M_['amphora'], 'anfora', n=24,
@@ -1466,9 +1468,10 @@ def wall_ornament(M_, cx, cy, zw):
     diamond(0.045, 0.004, zw + 0.0125, M_['tile_blue'], 'orn_azulejo_c')
 
 
-def painting(M_, cx, y0, zw):
-    w, h = 0.34, 0.60
-    panel(w, h, 0.025, M_['canvas'], 'cuadro_tulipanes', mat_edge=M_['canvas_edge'], x=cx, y=y0, z=zw + 0.027)
+def painting(M_, x, y0, z, ry=0.0, w=0.42, h=0.72):
+    """tulip still life on canvas (photos 09/16); (x, z) = point on the wall face, ry: facing (0 -> +z)."""
+    ox, oz = rot2(0.0, 0.027, ry)
+    panel(w, h, 0.025, M_['canvas'], 'cuadro_tulipanes', mat_edge=M_['canvas_edge'], x=x + ox, y=y0, z=z + oz, ry=ry)
 
 
 def tulip_tex(nb):
