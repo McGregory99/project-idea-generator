@@ -1250,6 +1250,8 @@ def main():
     args = ap.parse_args([a for a in sys.argv[1:] if a != '--'])
     q = dict(Q[args.q])
     q['webp'] = 86 if args.q == 'final' else 80
+    if os.environ.get('PANO_SPP'):          # the sky panorama is denoised: 64 spp is plenty at 4096x2048
+        q['spp_p'] = int(os.environ['PANO_SPP'])
     moods = args.moods.split(',')
     steps = args.steps.split(',')
     os.makedirs(CACHE, exist_ok=True)
