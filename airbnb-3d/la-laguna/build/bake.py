@@ -98,7 +98,7 @@ def mat_atlas(m):
     return a if a in ATLASES else 'ext'
 
 
-VTX_DENS = float(os.environ.get('VTX_DENS', 0.15))   # 'bake' objects at/below this density -> per-vertex light
+VTX_DENS = float(os.environ.get('VTX_DENS', 0.09))   # 'bake' objects at/below this density -> per-vertex light
 
 
 def _weld_if_loose(ob):
@@ -159,7 +159,7 @@ def prepare():
         emi = any(m and m.get('emit_moods') for m in ob.data.materials)
         if d <= VTX_DENS and ob.get('grp', 'base') == 'base' and not emi:
             # far context: lit per vertex (vegetation path, no wind, no leaf texture) instead of the atlas
-            _grid_cut(ob, min(12.0, max(1.5, 0.25 / max(d, 1e-3))))
+            _grid_cut(ob, min(6.0, max(1.0, 0.12 / max(d, 1e-3))))
             ob['kind'] = 'veg'
             ob['wind'] = 0.0
             vtx.append((ob.name, len(ob.data.polygons)))
