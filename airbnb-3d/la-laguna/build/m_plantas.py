@@ -900,13 +900,18 @@ def frond_geo(base, yaw, pitch, L, droop, lat=0.0):
 
 def frond(acc, base, yaw, pitch, L, droop, P, rnd_tint=1.0, dead=False, mi=0, check=True):
     """one pinnate frond. P: dict of species params (see PALM / CYCAS). Returns False if it collides."""
-    for attempt in range(9):
-        s, pts, S = frond_geo(base, yaw, pitch, L, droop, P.get('lat', 0.0) * RNG.uniform(-1, 1))
+    lat = P.get('lat', 0.0) * RNG.uniform(-1, 1)
+    sgn = 1 if RNG.random() < 0.5 else -1
+    for attempt in range(12):
+        s, pts, S = frond_geo(base, yaw, pitch, L, droop, lat)
         if not check or not hits(pts[2:], 0.04):
             break
-        pitch += 0.13
-        L *= 0.95
-        droop *= 0.9
+        if attempt % 3 == 2:
+            yaw += 0.3 * sgn
+        else:
+            pitch = min(0.95, pitch + 0.1)
+            L *= 0.93
+            droop *= 0.9
     else:
         return False
     T, _, _ = frames_along(pts)
@@ -1037,7 +1042,7 @@ def palm(acc, x, z, trunks, Pp=PALM, nf=(15, 19), tall=False, dead=2, name=''):
             age = i / (N - 1)
             yaw = y0 + i * 2.39996 + RNG.uniform(-0.2, 0.2)
             if age < 0.15:
-                pitch = RNG.uniform(0.85, 1.02)
+                pitch = RNG.uniform(0.72, 0.92)
                 droop = RNG.uniform(0.4, 0.65)
                 L = Ls * RNG.uniform(0.75, 0.9)
             else:
@@ -1089,8 +1094,8 @@ def cycas(acc, x, z, s):
 # ================================================================================================
 # foliage masses (alpha cards around a dark core)
 # ================================================================================================
-def foliage(acc, C, R, cells, density=2.6, size=0.42, core=True, wind=(0.25, 0.9), up_bias=0.35, bottom=None,
-            core_col='#1d3016', inner=0.6, hang=0.0, flat_y=None):
+def foliage(acc, C, R, cells, density=3.4, size=0.42, core=True, wind=(0.25, 0.9), up_bias=0.35, bottom=None,
+            core_col='#2a4020', inner=0.55, hang=0.0, flat_y=None):
     """ellipsoidal cloud of leaf cards (centre C, radii R) + low-poly dark core."""
     C = np.asarray(C, np.float64)
     R = np.asarray(R, np.float64)
@@ -1130,7 +1135,7 @@ def foliage(acc, C, R, cells, density=2.6, size=0.42, core=True, wind=(0.25, 0.9
     return n
 
 
-def shrub(acc, x, z, w, h, cells, d=None, density=3.2, size=None, stems=3, gy=None, core_col='#1d3016'):
+def shrub(acc, x, z, w, h, cells, d=None, density=3.6, size=None, stems=3, gy=None, core_col='#273d1d'):
     gy = ground_y(x, z) if gy is None else gy
     d = d if d is not None else w
     size = size or (0.32 + 0.1 * min(1.5, h))
@@ -1152,8 +1157,8 @@ def shrub(acc, x, z, w, h, cells, d=None, density=3.2, size=None, stems=3, gy=No
     return foliage(acc, C, R, cells, density=density, size=size, bottom=gy, core_col=core_col)
 
 
-def tree(acc, x, z, h, cr, cells, trunks=1, fruit=None, nfruit=0, gy=None, density=2.4, size=0.42,
-         bark=True, core_col='#1b2d15', squash=0.8):
+def tree(acc, x, z, h, cr, cells, trunks=1, fruit=None, nfruit=0, gy=None, density=3.4, size=0.42,
+         bark=True, core_col='#283e1e', squash=0.8):
     """small tree: trunk(s) + branches + card canopy (centre at h - cr*squash)."""
     gy = ground_y(x, z) if gy is None else gy
     cy = gy + h - cr * squash
@@ -1190,11 +1195,12 @@ def tree(acc, x, z, h, cr, cells, trunks=1, fruit=None, nfruit=0, gy=None, densi
             pts2 = (1 - tt) ** 2 * q0 + 2 * (1 - tt) * tt * q1 + tt * tt * q2
             tube(acc, pts2, r0 * 0.55 * np.linspace(1, 0.35, 4), 5, lin('#5f5a50'),
                  0.1 + 0.3 * np.linspace(0, 1, 4), smooth=False)
-    foliage(acc, C, R, cells, density=density, size=size, core_col=core_col, wind=(0.2, 0.75), up_bias=0.2)
+    foliage(acc, C, R, cells, density=density, size=size, core_col=core_col, wind=(0.2, 0.75), up_bias=0.2,
+            inner=0.45)
     if fruit:
         for i in range(nfruit):
             d = rand_dir(-0.1)
-            p = C + d * R * RNG.uniform(0.8, 0.98)
+            p = C + d * R * RNG.uniform(0.86, 1.02)
             if hits([p], 0.02):
                 continue
             rot = np.eye(3)
@@ -1574,9 +1580,9 @@ def string_lights(acc_cable, P, rad, mats):
         o = outw[i]
         sock = wire[i] + o * 0.012
         c = sock + o * 0.02 - UP * 0.05
-        tube(bulbs, np.array([sock + UP * 0.005, sock - UP * 0.022 + o * 0.01]), np.array([0.008, 0.008]), 6,
+        tube(bulbs, np.array([sock + UP * 0.005, sock - UP * 0.022 + o * 0.01]), np.array([0.008, 0.008]), 5,
              lin('#1e1e1e'), 0.0, mi=1, cap=True)
-        ellipsoid(bulbs, c, (0.023, 0.027, 0.023), lin('#f3ead8'), 0.0, seg=10, rings=6, mi=0)
+        ellipsoid(bulbs, c, (0.023, 0.027, 0.023), lin('#f3ead8'), 0.0, seg=8, rings=5, mi=0)
         out.append(c)
         if n_ % 2 == 0:
             lib.add_glow(float(c[0]), float(c[1]), float(c[2]), '#ffcf86', 0.3, ('tarde', 'noche'))
@@ -1756,10 +1762,10 @@ def neighbours(acc, budget=26000):
                 continue
             if near:
                 tree(acc, q[0], q[1], RNG.uniform(3.4, 4.8), RNG.uniform(1.2, 1.7), (('ficus',), ('pitos',))[k % 2],
-                     gy=y, density=2.0, size=0.52)
+                     gy=y, density=2.6, size=0.55)
             else:
                 tree(acc, q[0], q[1], RNG.uniform(3.6, 5.5), RNG.uniform(1.4, 2.0), (('ficus',), ('pitos',))[k % 2],
-                     gy=y, density=1.15, size=0.85)
+                     gy=y, density=1.8, size=0.8)
             EXTRA_OBST.append((q[0] - 0.3, q[0] + 0.3, -1, y + 1.5, q[1] - 0.3, q[1] + 0.3))
     # bougainvillea on the neighbours' street walls
     for wc in (lib.NOTES.get('wall_climbers') or []):
@@ -1858,7 +1864,7 @@ def build():
     newobj('veg_helecho', fern, 0.98, 18.02, 0.9)
     # --- lemon tree ---
     acc = Acc()
-    tree(acc, -4.95, 18.05, 2.45, 0.85, ('limon',), trunks=3, fruit='#e9c434', nfruit=24, density=2.8, size=0.38)
+    tree(acc, -4.95, 18.05, 2.45, 0.85, ('limon',), trunks=3, fruit='#e9c434', nfruit=26, density=5.0, size=0.36)
     acc.obj('veg_limonero', mats)
     # --- shrubs along the walls (old-page positions) ---
     SH = [(-5.98, 6.3, 0.9, 1.1, 1.0, ('pitos',)), (-5.98, 7.9, 0.9, 1.5, 1.1, ('olea',)),
