@@ -27,7 +27,7 @@ from lib import PI, material
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEX = os.path.join(HERE, 'tex', 'hojas.png')
-TEX_VER = 'veg-tex-5'
+TEX_VER = 'veg-tex-6'
 TS = 2048                     # texture size
 CS = 512                      # cell size
 RNG = random.Random(5150)
@@ -83,7 +83,8 @@ def _lerp(a, b, t):
     return a + (b - a) * t
 
 
-def _bark_scales(n, rnd, nc, nr, aspect, c_scale, c_light, c_crev, c_fib, knob=0.82, fib=0.5, tone=0.12, m=1):
+def _bark_scales(n, rnd, nc, nr, aspect, c_scale, c_light, c_crev, c_fib, knob=0.82, fib=0.5, tone=0.12, m=1,
+                 rjit=0.12, shade=(0.55, 0.75, 0.25)):
     """tileable trunk bark: staggered lattice of leaf-base scales (knobs lit from above), dark crevices
     and fibre. Rows of the image are up the trunk (row 0 = top)."""
     y, x = np.mgrid[0:n, 0:n] / n
@@ -91,7 +92,7 @@ def _bark_scales(n, rnd, nc, nr, aspect, c_scale, c_light, c_crev, c_fib, knob=0
     y = y + 0.012 * _pnoise(n, 2.2, rnd)
     rv = y * nr
     row = np.floor(rv)
-    rj = np.sin(row * 4.17 + 1.3) * 0.12
+    rj = np.sin(row * 4.17 + 1.3) * rjit
     cu = x * nc + (row * m / nr) % 1.0 + rj
     col_ = np.floor(cu) % nc
     fu = (cu % 1.0) - 0.5
@@ -105,7 +106,7 @@ def _bark_scales(n, rnd, nc, nr, aspect, c_scale, c_light, c_crev, c_fib, knob=0
     d = (np.abs(fu) * 2 * aspect + np.abs(fv + 0.08 * fu * fu) * 2 + wob) / (0.9 + 0.2 * hs2)
     inside = _smooth(knob + 0.12, knob - 0.08, d)
     # knob shading: top (fv < 0) lighter, lower lip darker + cast shadow under the lip
-    sh = 0.55 + 0.75 * (-fv) + 0.25 * (1 - d)
+    sh = shade[0] + shade[1] * (-fv) + shade[2] * (1 - d)
     shadow = _smooth(0.25, 0.48, fv) * 0.45
     fine = _pnoise(n, 1.1, rnd, ax=1.0, ay=3.0)
     fibre = _pnoise(n, 1.4, rnd, ax=6.0, ay=1.0)          # vertical streaks
@@ -449,8 +450,10 @@ def make_texture(path=TEX):
 
     def opaque(rgb):
         return np.concatenate([rgb, np.full(rgb.shape[:2] + (1,), 255.0)], 2)
-    put('bark_palm', opaque(_bark_scales(CS, rs, 8, 4, 0.85, _hex('#80766a'), _hex('#aea592'), _hex('#4a4037'),
-                                         _hex('#80705a'), knob=1.0, fib=0.8, tone=0.2, m=1)))
+    # palm: dull grey-brown irregular knobs (photos 13/20/26), low contrast, little baked top light
+    put('bark_palm', opaque(_bark_scales(CS, rs, 8, 5, 0.85, _hex('#7a6c5c'), _hex('#968a78'), _hex('#5a4e42'),
+                                         _hex('#80705a'), knob=1.0, fib=0.8, tone=0.3, m=1,
+                                         rjit=0.25, shade=(0.7, 0.35, 0.15))))
     put('bark_cycas', opaque(_bark_scales(CS, rs, 10, 6, 0.7, _hex('#5e4c37'), _hex('#8f7a58'), _hex('#3a2e22'),
                                           _hex('#a08a64'), knob=1.02, fib=0.8, tone=0.2, m=2)))
     put('bark_grey', opaque(_bark_grey(CS, rs)))

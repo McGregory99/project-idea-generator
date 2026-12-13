@@ -1738,7 +1738,7 @@ def house(acc, H, det=2):
                 else:
                     acc.box(x0 - o, a0 + 0.01, yt, yt + 0.05, b0 + 0.01, b1 - 0.01, cop, skip=('-y', '+z', '-z'))
             for side in al:
-                alero(acc, x0, x1, z0, z1, yt, side, mat)
+                alero(acc, x0, x1, z0, z1, yt, side, mat, al)
     elif roof == 'hip':
         hip_roof(acc, x0, x1, z0, z1, ytop, H.get('ov', 0.4), H.get('pitch', 0.5), M[H.get('rmat', 'teja')], mat)
     for t in H.get('tanks', []):
@@ -1757,23 +1757,131 @@ def house(acc, H, det=2):
         house(acc, R, det)
 
 
-def alero(acc, x0, x1, z0, z1, yt, side, mat):
-    """terracotta tile eave on top of a parapet (photo 01: neighbour wall with tiles)."""
+ALERO_ACC = {}   # parent accumulator name -> own accumulator for the tile eaves (denser atlas), set in build()
+
+
+def _half_cyl(acc, pa, pb, X, Y, ra, rb, nseg, conc, mat, uu, va, vb, th=0.014, lip=True, under=None):
+    """one canal tile as geometry: half-cylinder from axis point pa (upper end) to pb (lower end).
+    X lateral, Y 'up' (unit Vectors, normal to the axis). conc: canal (opens up, its top face drawn),
+    else cover (convex). uu: constant UV u (tile tone, see _tiles); v runs va -> vb. lip: rounded end
+    at pb. under: fraction t0 -> also the convex underside of a canal from t0 to pb (overhang)."""
+    sg = -1.0 if conc else 1.0
+    cs = [(math.cos(PI * j / nseg), sg * math.sin(PI * j / nseg)) for j in range(nseg + 1)]
+
+    def ring(c, r):
+        return [c + X * (cx * r) + Y * (cy * r) for (cx, cy) in cs]
+
+    A, B = ring(pa, ra), ring(pb, rb)
+    ax = (pb - pa).normalized()
+    for j in range(nseg):
+        am = PI * (j + 0.5) / nseg
+        rd = X * math.cos(am) + Y * (sg * math.sin(am))
+        acc.poly([tuple(A[j]), tuple(A[j + 1]), tuple(B[j + 1]), tuple(B[j])], mat,
+                 uvs=[(uu, va), (uu, va), (uu, vb), (uu, vb)], n=tuple(-rd if conc else rd))
+    if lip:
+        B2 = ring(pb, rb + th if conc else rb - th)
+        for j in range(nseg):
+            acc.poly([tuple(B[j]), tuple(B[j + 1]), tuple(B2[j + 1]), tuple(B2[j])], mat,
+                     uvs=[(uu, vb)] * 4, n=tuple(ax))
+    if conc and under is not None:
+        pm = pa + (pb - pa) * under
+        rm = ra + (rb - ra) * under + th
+        U0, U1 = ring(pm, rm), ring(pb, rb + th)
+        for j in range(nseg):
+            am = PI * (j + 0.5) / nseg
+            rd = X * math.cos(am) + Y * (sg * math.sin(am))
+            acc.poly([tuple(U0[j]), tuple(U0[j + 1]), tuple(U1[j + 1]), tuple(U1[j])], mat,
+                     uvs=[(uu, vb)] * 4, n=tuple(rd))
+
+
+def alero(acc, x0, x1, z0, z1, yt, side, mat, al=''):
+    """terracotta canal-tile eave on top of a parapet (photo 01: neighbour wall with tiles). Tiles are real
+    geometry (canals + covers, like m_casa.build_tejadillo()) on a mortar bed; an end shared with another
+    eave side of the same house is mitred (hip) and gets a ridge tile."""
+    acc = ALERO_ACC.get(acc.name, acc)
+    hi = acc.dens >= 0.5
     F, L = frame_side(x0, z0, x1, z1, side)
-    a, b = -0.06, L + 0.06
-    yi, yo = yt + 0.20, yt - 0.02
+    corners = {'S': ('SW', 'SE'), 'N': ('NE', 'NW'), 'E': ('SE', 'NE'), 'W': ('NW', 'SW')}
+    hips = tuple(any(c in corners[o] for o in al if o != side) for c in corners[side])
+    yi, yo = yt + 0.20, yt - 0.02          # bed: inner (top) and outer (eave) edge
     di, do = -0.16, 0.36
     tm = M['teja2']
-    acc.poly([F.p(a, yo, do), F.p(b, yo, do), F.p(b, yi, di), F.p(a, yi, di)], tm,
-             uvs=[(a, 0.0), (b, 0.0), (b, 0.56), (a, 0.56)], n=(F.nx * 0.4, 1.0, F.nz * 0.4))
-    acc.poly([F.p(a, yo, do), F.p(a, yo - 0.07, do), F.p(b, yo - 0.07, do), F.p(b, yo, do)], tm, n=F.n3())
-    acc.poly([F.p(a, yo - 0.07, do), F.p(a, yt - 0.05, 0.0), F.p(b, yt - 0.05, 0.0), F.p(b, yo - 0.07, do)], mat,
-             n=(F.nx * 0.2, -1.0, F.nz * 0.2))
-    for (u, s) in ((a, -1), (b, 1)):
-        acc.poly([F.p(u, yt - 0.05, 0.0), F.p(u, yo - 0.07, do), F.p(u, yo, do), F.p(u, yi, di), F.p(u, yt, di)],
-                 tm, n=(F.dx * s, 0, F.dz * s))
-    # inner face (towards the roof terrace) between the parapet top and the ridge of the tiles
-    acc.poly([F.p(a, yt, di), F.p(b, yt, di), F.p(b, yi, di), F.p(a, yi, di)], mat, n=(-F.nx, 0.0, -F.nz), v0=yt - 0.6)
+
+    def ua(d):
+        return -d if hips[0] else -0.06
+
+    def ub(d):
+        return L + d if hips[1] else L + 0.06
+    # mortar bed (dark tile tone: it only shows as the gaps under the covers)
+    acc.poly([F.p(ua(do), yo, do), F.p(ub(do), yo, do), F.p(ub(di), yi, di), F.p(ua(di), yi, di)], tm,
+             uvs=[(0.12, 0.1)] * 4, n=(F.nx * 0.4, 1.0, F.nz * 0.4))
+    acc.poly([F.p(ua(do), yo, do), F.p(ua(do), yo - 0.07, do), F.p(ub(do), yo - 0.07, do), F.p(ub(do), yo, do)],
+             mat, n=F.n3())
+    acc.poly([F.p(ua(do), yo - 0.07, do), F.p(ua(0.0), yt - 0.05, 0.0), F.p(ub(0.0), yt - 0.05, 0.0),
+              F.p(ub(do), yo - 0.07, do)], mat, n=(F.nx * 0.2, -1.0, F.nz * 0.2))
+    for (u, s, h) in ((-0.06, -1, hips[0]), (L + 0.06, 1, hips[1])):
+        if not h:
+            acc.poly([F.p(u, yt - 0.05, 0.0), F.p(u, yo - 0.07, do), F.p(u, yo, do), F.p(u, yi, di), F.p(u, yt, di)],
+                     mat, n=(F.dx * s, 0, F.dz * s))
+    # inner face (towards the roof terrace) between the parapet top and the bed
+    acc.poly([F.p(ua(di), yt, di), F.p(ub(di), yt, di), F.p(ub(di), yi, di), F.p(ua(di), yi, di)], mat,
+             n=(-F.nx, 0.0, -F.nz), v0=yt - 0.6)
+    # --- tiles: slope coordinates s (down the bed from its inner edge) and h (above the bed)
+    Ls = math.hypot(do - di, yo - yi)
+    sd, sy = (do - di) / Ls, (yo - yi) / Ls
+    nd, ny = -sy, sd
+    Xv = Vector((F.dx, 0.0, F.dz))
+    Yv = Vector((F.nx * nd, ny, F.nz * nd))
+
+    def T(u, s, h):
+        return Vector(F.p(u, yi + s * sy + h * ny, di + s * sd + h * nd))
+    rc, rv, P = 0.085, 0.072, 0.23
+    nseg = 5 if hi else 4
+    ov = 0.07                               # tiles overhang the bed
+    send = Ls + ov
+    rows = [(0.02, 0.40, 0.016), (send - 0.38, send, 0.0)] if hi else [(0.02, send, 0.0)]
+    u0 = -(do + ov) if hips[0] else -0.06 + rc + 0.01
+    u1 = L + do + ov if hips[1] else L + 0.06 - rc - 0.01
+    k = int((u1 - u0) / P)
+    c0 = u0 + ((u1 - u0) - k * P) / 2
+    salt = {'S': 1, 'N': 2, 'E': 3, 'W': 4}[side]
+    for r, (sa, sb, lift) in enumerate(rows):
+        low = r == len(rows) - 1
+        for i in range(k + 1):
+            for conc in (True, False):
+                uc = c0 + i * P + (0.0 if conc else P / 2)
+                if not conc and uc > u1 - 0.02:
+                    continue
+                s0 = sa
+                if hips[0]:
+                    s0 = max(s0, (-uc + 0.02 - di) / sd)
+                if hips[1]:
+                    s0 = max(s0, (uc - L + 0.02 - di) / sd)
+                if s0 > sb - 0.08:
+                    continue
+                rad = rc if conc else rv
+                tq = (s0 - sa) / (sb - sa)
+                ra = rad * ((1.0 - 0.12 * tq) if conc else (0.88 + 0.12 * tq))
+                rb = rad * (0.88 if conc else 1.0)
+                hc = rc + lift
+                jit = ((i * 7919 + r * 104729 + salt * 31 + (0 if conc else 17)) % 23) / 22.0
+                uu = 0.04 + 0.03 * (2 * jit - 1) - (0.012 if not conc else 0.0)
+                vb = 0.30 * (sb - s0) / (sb - sa)
+                under = max(0.0, (Ls - 0.02 - s0) / (sb - s0)) if (conc and low and hi) else None
+                _half_cyl(acc, T(uc, s0, hc), T(uc, sb, hc + (rb - ra if conc else 0.0)), Xv, Yv, ra, rb, nseg,
+                          conc, tm, uu, 0.0, vb, lip=(not conc) or (low and hi), under=under)
+    # ridge tile over a mitred (hip) corner, drawn once per corner (at the end hip of the side)
+    if hips[1]:
+        def R(s, h):
+            d = di + s * sd + h * nd
+            return Vector(F.p(L + d, yi + s * sy + h * ny, d))
+        pa, pb = R(0.0, rc + 0.02), R(send, rc + 0.02)
+        ax = (pb - pa).normalized()
+        Xr = ax.cross(Vector((0, 1, 0))).normalized()
+        Yr = Xr.cross(ax).normalized()
+        if Yr.y < 0:
+            Yr = -Yr
+        _half_cyl(acc, pa, pb, Xr, Yr, rv * 1.15, rv * 1.15, nseg, False, tm, 0.03, 0.0, 0.3)
 
 
 def hip_roof(acc, x0, x1, z0, z1, ye, ov, pitch, tm, wall):
@@ -2921,14 +3029,18 @@ def build():
     A = Acc('ent_vecinos', dens=0.25)            # E1 / W1, seen over our side walls
     A2 = Acc('ent_vecinos_2', dens=0.13)         # north + across
     D = Acc('ent_vecinos_suelo', dens=0.1)
+    # canal-tile eaves (real tile geometry): own accumulators so the ridges get enough texels
+    ALERO_ACC.clear()
+    ALERO_ACC['ent_vecinos'] = AL = Acc('ent_vecinos_alero', dens=0.8)
+    ALERO_ACC['ent_vecinos_2'] = AL2 = Acc('ent_vecinos_alero_2', dens=0.3)
     nb_east1(A, D)
     nb_west1(A, D)
     nb_north(A2, D)
     nb_across(A2, D)
     B = Acc('ent_vecinos_b', dens=0.07)
-    DB = Acc('ent_vecinos_b_suelo', dens=0.05)
+    DB = Acc('ent_vecinos_b_suelo', dens=0.1)    # >= bake VTX_DENS: into the atlas, not per vertex
     near_rest(B, DB)
-    for acc in (A, A2, D, B, DB):
+    for acc in (A, A2, D, B, DB, AL, AL2):
         acc.done()
     # --- the town around
     near_perimeter()

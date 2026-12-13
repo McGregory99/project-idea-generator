@@ -10,7 +10,7 @@ Layout (web coords, floor FL = 0.15, ceiling 2.95) - wall faces this module furn
 Openings respected: west-wall window z -3.2..-2.4 (sill y 1.25), south-wall window x -3.3..-2.55 (the
 fridge stands in front of it, as in the real flat), east-wall window z -0.6..0.6 (dining table under it).
 The glazed mahogany vitrine of photos 28/31 stands in the SE corner on the south wall, just east of the
-entrance door (x -0.68..-0.08, back on z=1.88), under the TV on the east wall.
+entrance door (x -0.66..-0.06, back on z=1.88), under the TV on the east wall.
 Ceiling-hung pieces (fan, paper lanterns) are grp='ceil' so they disappear with the ceilings in the cutaway.
 
 Everything is built here; nothing is imported from other m_* modules. Extra textures (figurative prints,
@@ -1726,7 +1726,8 @@ def tv_vitrine(M):
 # CEILING FAN with round light (photos 15 18 22)
 # =================================================================================================
 FANX, FANZ = -1.64, -0.80
-VX, VZ, VRY = -0.38, 1.88 - 0.005 - 0.19, PI   # vitrine centre (south wall E of the entrance door, faces north)
+VX, VZ, VRY = -0.36, 1.88 - 0.005 - 0.19, PI   # vitrine centre (south wall E of the entrance door, faces north;
+#                                                 cornice x -0.70..-0.02 clears the door architrave edge at -0.73)
 
 
 def ceiling_fan(M):

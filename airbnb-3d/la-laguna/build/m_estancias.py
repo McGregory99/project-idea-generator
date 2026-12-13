@@ -391,6 +391,31 @@ def mandala_tex(nb):
     return nb.mix(nb.math(m, 0.85), base, '#7d7f86')
 
 
+def mirror_tex(nb):
+    """bathroom mirror (photo 06): a painted fake reflection of the tiled south wall, darker than the real wall
+    (~0.78), at about half scale (it is seen ~2.5 m away): tile grid, the two listelo bands at their projected
+    heights for an eye at ~1.6 m, the honey door architrave and, east of it, the dim lilac doorway."""
+    p = nb.sep(nb.pos())
+    x, h = p[0], p[2]
+    br = nb.brick(nb.comb(x, h), '#b9b8b4', '#b0ada8', '#88847e', w=0.125, h=0.165, offset=0.0, mortar_size=0.0015,
+                  smooth=0.2)
+    c = nb.mix(nb.maprange(h, FL + 1.25, FL + 1.85, 0, 1), br, nb.mix(0.25, br, '#7d7a76'))   # dimmer near the top
+    for (y0, y1) in ((FL + 1.38, FL + 1.415), (FL + 1.745, FL + 1.78)):
+        inb = nb.math(nb.math(h, y0, 'GREATER_THAN'), nb.math(h, y1, 'LESS_THAN'), 'MULTIPLY')
+        lv = nb.math(nb.math(h, y0, 'SUBTRACT'), 1.0 / (y1 - y0), 'MULTIPLY')
+        fu = nb.math(nb.math(x, 1 / 0.035, 'MULTIPLY'), 0, 'FRACT')
+        dia = nb.math(nb.math(nb.math(fu, 0.5, 'SUBTRACT'), 0, 'ABSOLUTE'),
+                      nb.math(nb.math(lv, 0.5, 'SUBTRACT'), 0, 'ABSOLUTE'), 'ADD')
+        dmask = nb.math(nb.math(dia, 0.42, 'LESS_THAN'), nb.math(dia, 0.28, 'GREATER_THAN'), 'MULTIPLY')
+        edge = nb.math(nb.math(lv, 0.15, 'LESS_THAN'), nb.math(lv, 0.85, 'GREATER_THAN'), 'MAXIMUM')
+        c = nb.mix(inb, c, nb.mix(nb.math(dmask, edge, 'MAXIMUM'), '#9c917a', '#2a2724'))
+    # reflected door: honey architrave strip, then the open doorway (dim lilac hall) up to the mirror's east edge
+    door = nb.math(x, -1.555, 'GREATER_THAN')
+    c = nb.mix(door, c, nb.mix(nb.maprange(h, FL + 1.2, FL + 1.85, 0, 1), '#8a7f8e', '#6f6676'))
+    strip = nb.math(nb.math(x, -1.675, 'GREATER_THAN'), nb.math(x, -1.555, 'LESS_THAN'), 'MULTIPLY')
+    return nb.mix(strip, c, nb.mix(nb.maprange(nb.noise(nb.pos(), 30, 3, 0.5), 0.3, 0.7, 0, 1), '#8e5a2c', '#7a4a22'))
+
+
 def wicker_tex(c1='#d4b88e', c2='#bf9f74', gap='#8a6e50', p=0.022):
     """basket weave: alternating cells of strands along u / along v."""
     def f(nb):
@@ -503,30 +528,33 @@ def duvet(mat, cx, top, a, z_head, z_flat_end, r, y_bot, name='duvet'):
 
 
 def headboard(m, cx, zb):
-    """painted panelled headboard (photo 04/29), back at z=zb, front toward +z."""
+    """painted panelled headboard (photo 04/29), back at z=zb, front toward +z. Top at FL+1.20 so ~25 cm of the
+    upper panels, the frieze with the carved sun and the roll show above the leaning pillows."""
     parts = []
     W = 1.62
     t = 0.022
-    parts.append(box(W - 0.10, 0.92, t, m, cx, FL + 0.10, zb + t / 2, name=P + 'hb_back'))
+    pw = 0.10           # post width/depth
+    parts.append(box(W - 0.10, 1.12, t, m, cx, FL + 0.10, zb + t / 2, name=P + 'hb_back'))
     for s in (-1, 1):
-        parts.append(box(0.075, 1.0, 0.075, m, cx + s * (W / 2 - 0.0375), FL, zb + 0.0375, bevel=0.008, name=P + 'hb_post'))
-        parts.append(box(0.09, 0.03, 0.09, m, cx + s * (W / 2 - 0.0375), FL + 1.0, zb + 0.0375, bevel=0.01, name=P + 'hb_cap'))
+        parts.append(box(pw, 1.20, pw, m, cx + s * (W / 2 - pw / 2), FL, zb + pw / 2, bevel=0.010, name=P + 'hb_post'))
+        parts.append(box(pw + 0.016, 0.03, pw + 0.016, m, cx + s * (W / 2 - pw / 2), FL + 1.20, zb + pw / 2, bevel=0.01,
+                         name=P + 'hb_cap'))
     fz = zb + t + 0.012
-    for (y0, h) in ((FL + 0.30, 0.10), (FL + 0.80, 0.08)):
+    for (y0, h) in ((FL + 0.45, 0.10), (FL + 1.00, 0.08)):
         parts.append(box(W - 0.15, h, 0.024, m, cx, y0, fz, bevel=0.006, name=P + 'hb_rail'))
-    for xo in (-(W / 2 - 0.105), 0.0, W / 2 - 0.105):
-        parts.append(box(0.065, 0.40, 0.024, m, cx + xo, FL + 0.40, fz, bevel=0.006, name=P + 'hb_stile'))
+    for xo in (-(W / 2 - 0.13), 0.0, W / 2 - 0.13):
+        parts.append(box(0.065, 0.45, 0.024, m, cx + xo, FL + 0.55, fz, bevel=0.006, name=P + 'hb_stile'))
     # moulded top: board + roll
-    parts.append(box(W - 0.06, 0.10, 0.05, m, cx, FL + 0.88, zb + 0.025, bevel=0.008, name=P + 'hb_frieze'))
-    parts.append(cyl(0.038, 0.038, W - 0.02, m, cx - (W - 0.02) / 2, FL + 1.005, zb + 0.032, rz=-PI / 2, n=14,
+    parts.append(box(W - 0.06, 0.10, 0.05, m, cx, FL + 1.08, zb + 0.025, bevel=0.008, name=P + 'hb_frieze'))
+    parts.append(cyl(0.038, 0.038, W - 0.02, m, cx - (W - 0.02) / 2, FL + 1.205, zb + 0.032, rz=-PI / 2, n=14,
                      caps=(True, True), name=P + 'hb_roll'))
-    parts.append(box(W, 0.02, 0.08, m, cx, FL + 0.98, zb + 0.04, bevel=0.006, name=P + 'hb_lip'))
+    parts.append(box(W, 0.02, 0.08, m, cx, FL + 1.18, zb + 0.04, bevel=0.006, name=P + 'hb_lip'))
     # carved sun medallion
-    parts.append(cyl(0.032, 0.036, 0.012, m, cx, FL + 0.93, zb + 0.05, rx=PI / 2, n=16, name=P + 'hb_sun'))
+    parts.append(cyl(0.032, 0.036, 0.012, m, cx, FL + 1.13, zb + 0.05, rx=PI / 2, n=16, name=P + 'hb_sun'))
     for k in range(8):
         a = 2 * PI * k / 8
-        parts.append(beam((cx + math.cos(a) * 0.035, FL + 0.93 + math.sin(a) * 0.035, zb + 0.058),
-                          (cx + math.cos(a) * 0.058, FL + 0.93 + math.sin(a) * 0.058, zb + 0.058), 0.010, 0.008, m,
+        parts.append(beam((cx + math.cos(a) * 0.035, FL + 1.13 + math.sin(a) * 0.035, zb + 0.058),
+                          (cx + math.cos(a) * 0.058, FL + 1.13 + math.sin(a) * 0.058, zb + 0.058), 0.010, 0.008, m,
                           name='hb_ray', up=(0, 0, 1)))
     return merge(parts, 'cabecero')
 
@@ -725,13 +753,13 @@ def dormitorio(M_):
     headboard(M_['hb'], bx, zb)
     # sleeping pillows (dark) leaning on the headboard + decorative cushions (photo 04)
     for s in (-1, 1):
-        pillow(0.72, 0.50, 0.17, M_['pil_dark'], 'almohada', n=10, x=bx + s * 0.37, y=FL + 0.70, z=-6.10,
-               rx=1.25, rz=s * 0.04, lump=0.04)
-    pillow(0.46, 0.46, 0.14, M_['cush_lime_i'], 'cojin_verde', n=9, x=bx - 0.50, y=FL + 0.70, z=-5.93, rx=1.12,
+        pillow(0.72, 0.50, 0.17, M_['pil_dark'], 'almohada', n=10, x=bx + s * 0.37, y=FL + 0.64, z=-6.10,
+               rx=1.35, rz=s * 0.04, lump=0.04)
+    pillow(0.46, 0.46, 0.14, M_['cush_lime_i'], 'cojin_verde', n=9, x=bx - 0.50, y=FL + 0.66, z=-5.93, rx=1.12,
            rz=0.08, ry=0.1)
-    pillow(0.52, 0.52, 0.15, M_['cush_star'], 'cojin_estrellas', n=9, x=bx - 0.11, y=FL + 0.72, z=-5.86, rx=1.08,
+    pillow(0.52, 0.52, 0.15, M_['cush_star'], 'cojin_estrellas', n=9, x=bx - 0.11, y=FL + 0.68, z=-5.86, rx=1.08,
            rz=-0.10, ry=0.08)
-    pillow(0.48, 0.48, 0.14, M_['cush_mandala'], 'cojin_mandala', n=9, x=bx + 0.36, y=FL + 0.70, z=-5.92, rx=1.12,
+    pillow(0.48, 0.48, 0.14, M_['cush_mandala'], 'cojin_mandala', n=9, x=bx + 0.36, y=FL + 0.66, z=-5.92, rx=1.12,
            rz=0.05, ry=-0.08)
     # ---- nightstand W: painted drawer unit (photo 29) ----
     nx, nz = 0.83, -6.08
@@ -773,6 +801,7 @@ def dormitorio(M_):
     # ---- ceiling fan light (photos 04/24) ----
     ceiling_light(1.92, -4.0, 0.27, M_['ceil_body'], M_['ceil_emit'], M_['grille'], 'plafon_dorm', fan=True)
     lamp(1.92, TOP - 0.12, -4.0, '#fff1dc', 90, kind='AREA', size=0.4, moods=('noche',), name=P + 'plafon_dorm_luz')
+    lamp(1.92, TOP - 0.12, -4.0, '#fff1dc', 30, kind='AREA', size=0.4, moods=('dia',), name=P + 'plafon_dorm_dia')
     # ---- pelmets (dark wood valance) over both windows (photos 24/29) + rolled blind ----
     box(0.15, 0.17, 1.42, M_['pelmet'], X1 - 0.077, FL + 2.20, -4.0, bevel=0.006, name=P + 'cenefa_e')
     box(0.10, 0.035, 1.30, M_['blind'], X1 - 0.06, FL + 2.17, -4.0, bevel=0.01, seg=2, name=P + 'estor_e')
@@ -1004,26 +1033,29 @@ def bano(M_):
     # the tiled walls themselves are part of the shell (m_casa 'casa_azulejo_bano'); fixtures sit g off the walls
     zt = Z0 + g      # north wall face
     shower(M_, -0.60, X1 - g, zt, Z1 - g)
-    vanity(M_, -1.52, -0.70, zt)
-    mirror_cabinet(M_, -1.52, -0.70, zt)
-    toilet(M_, -1.86, zt)
+    # photo 06 from the door: vanity first (west end), then the toilet, then the shower. The toilet stays west of
+    # the door leaf (hinged at x -0.85, it swings open to x ~-0.79).
+    vanity(M_, -2.15, -1.33, zt)
+    mirror_cabinet(M_, -2.15, -1.33, zt)
+    toilet(M_, -1.05, zt)
     # towel bar on the south wall west of the door, teal towel
     towel_bar(M_, -2.13, -1.73, FL + 1.05, Z1 - g, M_['towel_teal'], sg=-1)   # clear of the door architrave
-    # toilet roll holder on the west wall
-    tube([(X0 + g, FL + 0.68, -5.78), (X0 + 0.07, FL + 0.68, -5.78), (X0 + 0.07, FL + 0.68, -5.62)], 0.006,
+    # toilet roll holder on the north wall between the toilet and the shower screen
+    xr = -0.80
+    tube([(xr, FL + 0.68, zt), (xr, FL + 0.68, zt + 0.07), (xr + 0.14, FL + 0.68, zt + 0.07)], 0.006,
          M_['chrome'], 'portarrollos', n=6)
-    cyl(0.055, 0.055, 0.10, M_['paper_roll'], X0 + 0.07, FL + 0.68 - 0.055, -5.70, rx=PI / 2, n=16, caps=(True, True),
-        name=P + 'rollo')
+    cyl(0.055, 0.055, 0.10, M_['paper_roll'], xr + 0.03, FL + 0.68 - 0.055, zt + 0.07, rz=-PI / 2, n=16,
+        caps=(True, True), name=P + 'rollo')
     # iron wall shelf with flowers above the toilet (photo 06)
-    shelf(M_, -1.86, FL + 1.45, zt)
-    # bath mat (terrazzo look) in front of the vanity
-    box(0.50, 0.008, 0.44, M_['bathmat'], -1.19, FL + 0.002, -5.45, bevel=0.003, name=P + 'alfombrilla')  # west of the door leaf
-    # wicker laundry basket + pedal bin
+    shelf(M_, -1.05, FL + 1.45, zt)
+    # bath mat (terrazzo look) in front of the vanity, west of the door opening
+    box(0.48, 0.008, 0.40, M_['bathmat'], -1.64, FL + 0.002, -5.50, bevel=0.003, name=P + 'alfombrilla')
+    # wicker laundry basket (SW corner, under the towel) + pedal bin beside it, both clear of the mat and the door
     prof = [(0.0, 0.0), (0.15, 0.0), (0.16, 0.02), (0.185, 0.30), (0.2, 0.33), (0.195, 0.345), (0.18, 0.34),
             (0.17, 0.31), (0.145, 0.03), (0.0, 0.03)]
-    lathe(prof, M_['wicker_i'], 'cesta_ropa', n=24, sx=0.85, sz=0.85, x=-1.79, y=FL, z=-5.23)   # SW corner
+    lathe(prof, M_['wicker_i'], 'cesta_ropa', n=24, sx=0.85, sz=0.85, x=-2.01, y=FL, z=-5.19)
     lathe([(0.0, 0.0), (0.10, 0.0), (0.105, 0.01), (0.105, 0.25), (0.1, 0.27), (0.07, 0.29), (0.0, 0.295)],
-          M_['bin'], 'papelera', n=20, x=-2.075, y=FL, z=-5.125)
+          M_['bin'], 'papelera', n=20, x=-1.725, y=FL, z=-5.14)
     # ceiling light
     # m_casa keeps the bathroom shutters (W5) closed: the light is on in every mood, as in an inside bathroom
     ceiling_light(-0.98, -5.645, 0.17, M_['ceil_body'], M_['ceil_emit_b'], M_['grille'], 'plafon_bano', fan=False)
@@ -1603,7 +1635,7 @@ def mats():
     M_['cush_lime_i'] = M('cojin_lima', fabric('#8db83a', 0.1), I, 0.85)
     M_['cush_star'] = M('cojin_estrellas', star_tex, I, 0.85)
     M_['cush_mandala'] = M('cojin_mandala', mandala_tex, I, 0.85)
-    M_['hb'] = M('cabecero', paint('#a7b3ba', 0.05, 6), I, 0.5)
+    M_['hb'] = M('cabecero', paint('#a9bac8', 0.05, 6), I, 0.5)   # pale blue-grey (photos 04/29)
     M_['ns'] = M('mesita', paint('#d8d3a9', 0.04), I, 0.5)
     M_['ns_dr'] = M('mesita_cajon', paint('#a3b3bf', 0.05), I, 0.5)
     M_['ns2'] = M('mesita2', paint('#d6d4ad', 0.05), I, 0.5)
@@ -1629,7 +1661,8 @@ def mats():
     for k in range(3):
         M_['pic%d' % k] = M('lamina%d' % k, pic_tex(k), I, 0.6)
     M_['ceil_body'] = M('plafon', '#e8e6e1', I, 0.4)
-    M_['ceil_emit'] = M('plafon_difusor', '#f4f2ee', I, 0.5, emit='#fff3e0', emit_strength=6.0, emit_moods=('noche',))
+    M_['ceil_emit'] = M('plafon_difusor', '#f4f2ee', I, 0.5, emit='#fff3e0', emit_strength=6.0,
+                        emit_moods=('dia', 'noche'))     # glows with 'plafon_dorm_dia' / 'plafon_dorm_luz'
     M_['ceil_emit_b'] = M('plafon_difusor_bano', '#f4f2ee', I, 0.5, emit='#fff3e0', emit_strength=6.0,
                           emit_moods=('dia', 'tarde', 'noche'))
     M_['grille'] = M('plafon_rejilla', lambda nb: nb.mix(nb.maprange(nb.math(nb.math(nb.math_v(nb.uv(), (0, 0, 0), 'LENGTH'), 2 * PI / 0.012), 0, 'SINE'), -0.3, 0.3, 0, 1),
@@ -1646,12 +1679,15 @@ def mats():
     M_['brass'] = M('laton', lambda nb: _mottle(nb, '#b9973f', 0.08, 30), I, 0.3)
     M_['olive'] = M('verde_oliva', paint('#a9a777', 0.05, 7), I, 0.5)
     M_['olive_dk'] = M('verde_oliva_osc', '#6f6d4a', I, 0.6)
+    # salmon-pink marble (photo 06): pink base, broad pale veins + fine grey-mauve veins
     M_['marble'] = M('marmol_rosa', lambda nb: nb.mix(
         nb.maprange(nb.math(nb.math(nb.noise(nb.pos(), 2.5, 8, 0.7, distort=4.0), 0.5, 'SUBTRACT'), 0, 'ABSOLUTE'), 0.0, 0.025, 0.8, 0),
-        nb.mix(nb.maprange(nb.noise(nb.pos(), 4, 4, 0.5), 0.3, 0.7, 0, 1), '#eadcd0', '#e4c9bd'), '#a8908a'), I, 0.15)
+        nb.mix(nb.maprange(nb.math(nb.math(nb.noise(nb.pos(), 1.6, 6, 0.65, distort=3.0), 0.5, 'SUBTRACT'), 0, 'ABSOLUTE'), 0.0, 0.07, 0.85, 0),
+               nb.mix(nb.maprange(nb.noise(nb.pos(), 4, 4, 0.5), 0.3, 0.7, 0, 1), '#dcb4a2', '#cfa28e'), '#efe3da'),
+        '#9c8a86'), I, 0.15)
     M_['ceramic'] = M('ceramica_vison', lambda nb: _mottle(nb, '#c59871', 0.03, 6), I, 0.15)
     M_['seat'] = M('tapa_wc', '#e6e2d9', I, 0.2)
-    M_['mirror'] = M('espejo', lambda nb: nb.mix(nb.maprange(nb.height(), FL + 1.2, FL + 1.85, 0, 1), '#7d8689', '#c3c9c9'), I, 0.05)
+    M_['mirror'] = M('espejo', mirror_tex, I, 0.05)
     M_['gold'] = M('dorado', lambda nb: _mottle(nb, '#c7a64a', 0.1, 25), I, 0.3)
     M_['towel_teal'] = M('toalla_verde', fabric('#1f6c78', 0.12), I, 0.95)
     M_['bathmat'] = M('alfombrilla', lambda nb: nb.mix(
@@ -1722,5 +1758,5 @@ def build():
         'cama': [2.01, FL + 0.58, -5.2],
         'mesa_porche': [TBL[0], PF + 0.74, TBL[1]],
         'mimbre': [MIM[0], PF + 0.45, MIM[1]],
-        'lavabo': [-1.11, FL + 0.83, -6.02],
+        'lavabo': [-1.74, FL + 0.83, -6.02],
     }

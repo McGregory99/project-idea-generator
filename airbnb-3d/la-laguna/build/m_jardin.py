@@ -433,21 +433,21 @@ def materials():
     def patio(nb):
         p = nb.pos()
         t = _tiles(nb, 0.33, 0.008, off=(0.115, 0.055))
-        tile = nb.ramp(t['r'], [(0.0, '#9b4f2f'), (0.35, '#a65634'), (0.7, '#b05e38'), (1.0, '#b8653d')])
+        tile = nb.ramp(t['r'], [(0.0, '#a97055'), (0.35, '#b57a5e'), (0.7, '#bf8465'), (1.0, '#c68a6a')])
         mot = nb.noise(p, 7.0, 4, 0.6)
-        tile = nb.mix(nb.maprange(mot, 0.35, 0.72, 0.0, 0.4), tile, '#c27a4b')
+        tile = nb.mix(nb.maprange(mot, 0.35, 0.72, 0.0, 0.4), tile, '#cf9576')
         fine = nb.noise(p, 45.0, 2)
         tile = nb.hsv(tile, 0.5, 1.0, nb.maprange(fine, 0.3, 0.7, 0.93, 1.06))
         st = nb.noise(p, 0.8, 4, 0.6)
-        tile = nb.mix(nb.maprange(st, 0.56, 0.72, 0.0, 0.42), tile, '#6a3d29')
-        tile = nb.mix(nb.maprange(t['r2'], 0.9, 0.92, 0.0, 0.3), tile, '#7c4430')             # stained tiles
+        tile = nb.mix(nb.maprange(st, 0.56, 0.72, 0.0, 0.42), tile, '#7a5444')
+        tile = nb.mix(nb.maprange(t['r2'], 0.9, 0.92, 0.0, 0.3), tile, '#8a5c4a')             # stained tiles
         ck = nb.math(nb.math(nb.noise(p, 2.4, 3, 0.5, distort=0.3), 0.5, 'SUBTRACT'), 0, 'ABSOLUTE')
         crack = nb.math(nb.maprange(ck, 0.0, 0.01, 1.0, 0.0), nb.maprange(t['r2'], 0.955, 0.96, 0.0, 1.0))
         tile = nb.mix(crack, tile, '#3a2318')                                                   # cracked tiles
-        tile = nb.mix(nb.maprange(t['d'], 0.003, 0.03, 0.3, 0.0), tile, '#673824')               # grimy edges
+        tile = nb.mix(nb.maprange(t['d'], 0.003, 0.03, 0.3, 0.0), tile, '#7a5644')               # grimy edges
         jc = nb.mix(nb.maprange(nb.noise(p, 1.4, 3), 0.42, 0.66, 0.0, 1.0), '#8c8477', '#56553f')
         col = nb.mix(t['j'], tile, jc)
-        return nb.mix(nb.maprange(_nz(nb), 0.3, 0.7, 1.0, 0.0), col, '#7a4631')
+        return nb.mix(nb.maprange(_nz(nb), 0.3, 0.7, 1.0, 0.0), col, '#7a5644')
     M['patio'] = material('jar_patio', base=patio, rough=0.75)
 
     def grass(nb):
@@ -536,12 +536,12 @@ def materials():
     M['deck_tiles'] = material('jar_baldosa_deck', base=deck_tiles, rough=0.6)
 
     M['tread'] = material('jar_madera_peldano', rough=0.7, base=lambda nb: nb.mix(
-        nb.math(nb.maprange(nb.noise(nb.pos(), 2.2, 4, 0.6), 0.45, 0.7, 0.0, 0.7),
+        nb.math(nb.maprange(nb.noise(nb.pos(), 2.2, 4, 0.6), 0.45, 0.7, 0.0, 0.9),
                 nb.maprange(_nz(nb), 0.5, 0.9, 0.0, 1.0)),
-        _wood(nb, [(0.0, '#4a2817'), (0.4, '#6e3f24'), (0.7, '#86522f'), (1.0, '#9b663e')], 48.0),
+        _wood(nb, [(0.0, '#33200f'), (0.4, '#462c1b'), (0.7, '#5a3b25'), (1.0, '#6b4a31')], 48.0),
         '#7c7468'))
     M['wood_dark'] = material('jar_madera_oscura', rough=0.7, base=lambda nb: _wood(
-        nb, [(0.0, '#22160f'), (0.45, '#352318'), (0.75, '#4a3221'), (1.0, '#5b412c')], 50.0))
+        nb, [(0.0, '#4a2e1d'), (0.45, '#5f3d26'), (0.75, '#76502f'), (1.0, '#8a6240')], 50.0))
     M['riser'] = material('jar_contrahuella', rough=0.7, base=lambda nb: _wood(
         nb, [(0.0, '#2b1a10'), (0.45, '#432a1b'), (0.75, '#583824'), (1.0, '#6b4630')], 45.0))
     M['gate'] = material('jar_puerta', rough=0.6, base=lambda nb: nb.mix(
@@ -1266,7 +1266,7 @@ def build():
     deck_and_steps(M)
     leds = railings(M)
     lights(M, leds)
-    string_lights(M)
+    # no festoon bulbs on the railings: photos 01/02/03/20 show the globes only on the palm (m_plantas)
     # Buddha on the bottom west post (a short board under its base)
     box(0.1, 0.02, 0.16, M['wood_dark'], 2.6, 1.12, 16.05, name='jar_buda_tabla', bevel=0.004, bottom=True)
     buddha(M, 2.6, 1.14, 16.05, -2.05)

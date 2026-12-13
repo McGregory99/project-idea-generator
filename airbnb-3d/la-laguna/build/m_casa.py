@@ -372,14 +372,14 @@ def porch_tile_col(nb):
     grout = nb.math(g_oct, g_ins, 'MAXIMUM')
     tid = nb.comb(nb.math(u, 0, 'FLOOR'), nb.math(v, 0, 'FLOOR'), 0.0)
     r, rc = _white_noise(nb, tid)
-    tile = nb.ramp(r, [(0.0, '#c27f3f'), (0.35, '#c98846'), (0.7, '#cc8c4a'), (1.0, '#c4823f')])
+    tile = nb.ramp(r, [(0.0, '#c99a60'), (0.35, '#cfa166'), (0.7, '#d3a66b'), (1.0, '#cb9b62')])
     p = nb.pos()
     mott = nb.noise(nb.math_v(p, rc, 'ADD'), 7.0, 4, 0.6)
-    tile = nb.mix(nb.maprange(mott, 0.35, 0.75, 0.0, 0.18), tile, '#ad6a30')
-    tile = nb.mix(nb.maprange(nb.noise(p, 45.0, 2, 0.5), 0.4, 0.8, 0.0, 0.12), tile, '#e0a868')
+    tile = nb.mix(nb.maprange(mott, 0.35, 0.75, 0.0, 0.18), tile, '#b5844f')
+    tile = nb.mix(nb.maprange(nb.noise(p, 45.0, 2, 0.5), 0.4, 0.8, 0.0, 0.12), tile, '#e3b880')
     # water / wear stains
     st = nb.noise(p, 1.3, 4, 0.6)
-    tile = nb.mix(nb.maprange(st, 0.6, 0.72, 0.0, 0.22), tile, '#8f4f25')
+    tile = nb.mix(nb.maprange(st, 0.6, 0.72, 0.0, 0.22), tile, '#9c6c42')
     iid = nb.comb(nb.math(u, 0, 'ROUND'), nb.math(v, 0, 'ROUND'), 0.0)
     ri, _ = _white_noise(nb, iid)
     ins_c = nb.ramp(ri, [(0.0, '#8e6446'), (1.0, '#9c7050')])
@@ -440,17 +440,17 @@ def wallpaper_col(nb):
     uv = nb.uv()
     base = paint_col(nb, '#e6ded5', '#ece6de')
     c = base
-    for (sc_, dist, off, lo) in ((4.0, 7.0, 0.0, 0.972), (6.5, 10.0, 0.37, 0.978)):
+    for (sc_, dist, off, lo) in ((2.2, 7.0, 0.0, 0.94), (3.5, 10.0, 0.37, 0.95)):
         wv_ = nb.wave(nb.math_v(nb.math_v(uv, (off, 0.0, 0.0), 'ADD'), (1.0, 0.30, 1.0), 'MULTIPLY'), scale=sc_,
                       distort=dist, detail=4.0, kind='BANDS', direction='X', profile='SIN')
         mask = nb.maprange(nb.noise(nb.math_v(uv, (1.0, 0.5, 1.0), 'MULTIPLY'), 2.2, 2, 0.5), 0.42, 0.6)
         br = nb.math(nb.maprange(wv_, lo, 0.998, 0.0, 0.55), mask, 'MULTIPLY')
-        c = nb.mix(br, c, '#a79c97')
-    vd = nb.voronoi(uv, scale=36.0, dims='2D', out='Distance')
-    vc = nb.voronoi(uv, scale=36.0, dims='2D', out='Color')
-    sel = nb.math(nb.sep(vc)[0], 0.35, 'GREATER_THAN')
-    dots = nb.math(nb.math(nb.maprange(vd, 0.10, 0.17, 1.0, 0.0), sel, 'MULTIPLY'), 0.85, 'MULTIPLY')
-    c = nb.mix(dots, c, nb.mix(nb.sep(vc)[1], '#c26a72', '#a8505c'))
+        c = nb.mix(br, c, '#b8ada8')
+    vd = nb.voronoi(uv, scale=12.0, dims='2D', out='Distance')
+    vc = nb.voronoi(uv, scale=12.0, dims='2D', out='Color')
+    sel = nb.math(nb.sep(vc)[0], 0.45, 'GREATER_THAN')
+    dots = nb.math(nb.math(nb.maprange(vd, 0.09, 0.15, 1.0, 0.0), sel, 'MULTIPLY'), 0.85, 'MULTIPLY')
+    c = nb.mix(dots, c, nb.mix(nb.sep(vc)[1], '#d4969d', '#c3818a'))
     return c
 
 
@@ -569,7 +569,7 @@ def make_materials():
     M['orange'] = mt('casa_pintura_teja', atlas='int', rough=0.85, base=lambda nb: paint_col(nb, '#c0603a', '#c66840'))
     M['black'] = mt('casa_pintura_negra', atlas='int', rough=0.85, base=lambda nb: paint_col(nb, '#1d1d1f', '#232325'))
     M['beige'] = mt('casa_pintura_beige', atlas='int', rough=0.85, base=lambda nb: paint_col(nb, '#ddd2c2', '#e2d8ca'))
-    M['lilac'] = mt('casa_pintura_lila', atlas='int', rough=0.85, base=lambda nb: paint_col(nb, '#ddd5e2', '#e2dbe6'))
+    M['lilac'] = mt('casa_pintura_lila', atlas='int', rough=0.85, base=lambda nb: paint_col(nb, '#d4cee6', '#d9d4ea'))
     M['paper'] = mt('casa_papel_pintado', atlas='int', rough=0.85, base=wallpaper_col)
     M['bath_wall'] = mt('casa_azulejo_bano', atlas='int', rough=0.2, base=bath_wall_col)
     M['floor'] = mt('casa_suelo', atlas='int', rough=0.15, base=lambda nb: floor_int_col(nb, off=(0.02, 0.06, 0)))
@@ -589,7 +589,7 @@ def make_materials():
     M['wood'] = mt('casa_madera_oscura', atlas='int', rough=0.35,
                    base=lambda nb: wood_col(nb, '#4a2414', '#6b341c', '#7e4324'))
     M['wood_honey'] = mt('casa_madera_miel', atlas='int', rough=0.35,
-                         base=lambda nb: wood_col(nb, '#6e4420', '#8e5a2c', '#a26a35'))
+                         base=lambda nb: wood_col(nb, '#7a4c24', '#9c6534', '#b4783e'))
     M['wood_red'] = mt('casa_madera_sapelli', atlas='int', rough=0.35,
                        base=lambda nb: wood_col(nb, '#5a2615', '#7a3a1d', '#8c4724'))
 
@@ -615,7 +615,7 @@ def wall_u(axis):
 # inner segments [(u0,u1,matkey)], openings [(ua,ub,sill_y,head_y, kind, name)]
 EXT = [
     dict(n='N', axis='x', c=-6.39, out=-1, ou=(-3.70, 3.70), oy0=-0.03, om='render',
-         inner=[(-3.48, -2.31, 'lilac'), (-2.19, 0.24, 'bath_wall'), (0.36, 3.48, 'paper')],
+         inner=[(-3.48, -2.31, 'lilac'), (-2.19, 0.24, 'bath_wall'), (0.36, 3.48, 'beige')],
          ops=[(-0.45, 0.05, FL + 1.25, FL + 2.05, 'win', 'W5')]),
     dict(n='W', axis='z', c=-3.59, out=-1, ou=(-6.50, 2.10), oy0=-0.03, om='render',
          inner=[(-6.28, -3.62, 'lilac'), (-3.50, 1.88, 'orange')],
@@ -627,7 +627,7 @@ EXT = [
          inner=[(-1.72, 1.88, 'white')],
          ops=[(-0.6, 0.6, FL + 0.95, FL + 2.15, 'win', 'W2')]),
     dict(n='S2', axis='x', c=-1.61, out=1, ou=(0.42, 3.55), oy0=PY, om='porch_w',
-         inner=[(0.36, 3.48, 'beige')],
+         inner=[(0.36, 3.48, 'paper')],     # wallpaper faces the foot of the bed (photos 04/24)
          ops=[(1.5, 2.5, FL + 0.95, FL + 2.15, 'win', 'W3')]),
     dict(n='E2', axis='z', c=3.59, out=1, ou=(-6.50, -1.50), oy0=-0.03, om='render',
          inner=[(-6.28, -1.72, 'beige')],
@@ -655,6 +655,7 @@ STREAK = {'W4', 'W5', 'W6'}
 
 def build_walls():
     mb = MB('casa_muros', dens=1.1)
+    mbp = MB('casa_muros_papel', dens=1.6)   # wallpaper: finer texels so branches/buds survive the bake
     for w in EXT:
         ax, c, s = w['axis'], w['c'], w['out']
         wo, wi = c + s * WT / 2, c - s * WT / 2
@@ -691,13 +692,13 @@ def build_walls():
         nin = wall_n(ax, -s)
         ih = [(ua, ub, va, vb) for (ua, ub, va, vb, k, n) in w['ops']]
         for (u0, u1, mk) in w['inner']:
-            grid(mb, Pi, breaks(u0, u1, ih), breaks(FL, TOP, ih, (), (2, 3)), ih,
+            grid(mbp if mk == 'paper' else mb, Pi, breaks(u0, u1, ih), breaks(FL, TOP, ih, (), (2, 3)), ih,
                  lambda um, vm, m=M[mk]: m, nin)
         # ---- reveals: outer part (ext) and inner part (int)
         ud = wall_u(ax)
         for (ua, ub, va, vb, kind, name) in w['ops']:
             imk = [mk for (u0, u1, mk) in w['inner'] if u0 <= (ua + ub) / 2 <= u1]
-            im = M[imk[0]] if imk else M['white']
+            im = M['beige' if imk[0] == 'paper' else imk[0]] if imk else M['white']
             rm = M['porch_w'] if w['om'] == 'porch_w' else M['render_c']
             vlo_o = w['oy0'] if kind == 'door' else va
             vlo_i = FL if kind == 'door' else va
@@ -716,6 +717,7 @@ def build_walls():
                 grid(mb, P, breaks(u0, u1, holes), breaks(FL, TOP, holes, (), (2, 3)), holes,
                      lambda um, vm, m=M[mk]: m, wall_n(ax, sg))
     mb.done()
+    mbp.done()
 
 
 # ================================================================================================
@@ -1309,11 +1311,12 @@ def build_doors():
     Fd = opening_frame('x', -3.56, -1, (-3.35 - 2.45) / 2, FL)
     Wd = 0.9
     Lw = Wd / 2 - 0.02 - 0.004
+    wh = M['wood_honey']      # honey/amber sapele leaves, lighter than the bedroom door (photos 15/21/36)
     zones = [('glass', 0.075, Lw - 0.075, 1.0, 1.95, 3, 3, 0.15), ('panel', 0.075, Lw - 0.075, 0.2, 0.9)]
     for sx, ang in ((1, 82), (-1, 78)):
         hx = -sx * (Wd / 2 - 0.02)
         LF = rot_leaf(Fd, hx, IT / 2, sx, math.radians(ang), inward=False)
-        door_leaf(mbd, mbg, _shift(LF, 0.002, 0.008, 0.02), Lw, 2.15 - 0.012, 0.04, (wd, wd, wd), zones,
+        door_leaf(mbd, mbg, _shift(LF, 0.002, 0.008, 0.02), Lw, 2.15 - 0.012, 0.04, (wh, wh, wh), zones,
                   glass='glass_sat', stile=0.075)
         LH = _shift(LF, 0.002, 0.008, 0.02)
         lbox(mbd, LH, Lw - 0.06, Lw - 0.035, 0.98, 1.12, 0.02, 0.028, M['brass_int'], skip=('c-',))
@@ -1445,8 +1448,8 @@ def build_porch_extras():
     screen(mb, mbg, 'z', -3.55 + 0.045, 1, 2.45, 4.95, 2.52)
     mb.done()
     mbg.done()
-    lantern_pendant(-1.95, 3.75, 'casa_farol_mesa')
-    lantern_pendant(2.15, 0.4, 'casa_farol_mimbre')
+    lantern_pendant(-1.0, 4.15, 'casa_farol_mesa')       # over m_estancias TBL
+    lantern_pendant(-2.42, 3.50, 'casa_farol_mimbre')     # over m_estancias MIM
     lantern_wall(-0.55, FL + 1.78, 2.10, (0, 1), 'white', 'casa_aplique_puerta')
     lantern_wall(3.72, 2.30, 5.50, (0, 1), 'black', 'casa_aplique_arco')
 
@@ -1851,5 +1854,5 @@ def build():
     build_roof()
     build_caps()
     lib.NOTES['casa'] = dict(FL=FL, TOP=TOP, porch_y=PY, roof_top=TOP + RT,
-                             lanterns=[[-1.95, TOP - 0.75, 3.75], [2.15, TOP - 0.75, 0.4], [-0.55, FL + 1.94, 2.16],
+                             lanterns=[[-1.0, TOP - 0.75, 4.15], [-2.42, TOP - 0.75, 3.50], [-0.55, FL + 1.94, 2.16],
                                        [3.72, 2.46, 5.56]])
