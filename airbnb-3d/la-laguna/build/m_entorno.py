@@ -3,13 +3,15 @@
 * Street (y = 1.2): asphalt road with gutter, patches, cracks, tyre lanes, worn markings (all painted
   in the albedo by world position, no decals), Canarian hydraulic-tile sidewalks, granite curbs, a
   lowered kerb (vado), drain grates, manholes, service covers.
-* A generic small hatchback (lofted body, wheel arches, tyres + alloy rims), La Laguna style black
+* Two generic small hatchbacks (lofted body, wheel arches, tyres + alloy rims; the blue one at the
+  agreed spot, a lighter silver one in the far lane further west), La Laguna style black
   iron street lanterns (lib.lamp at 'tarde'/'noche' + glow + emissive glass), waste containers, a
   wooden utility pole with overhead cables, a no-parking sign, litter bin.
 * Neighbours: detailed houses on the plots next to ours (east, west, north) and across the street
   (raised on basalt retaining walls), simpler houses for the rest of the two blocks, then the town
   out to ~200 m as blocks of boxes with painted window bands, roofs with tanks, parks and fields.
-* NOTES: neighbour_gardens (open ground for m_plantas), street_trees, wall_climbers, calle.
+* NOTES: neighbour_gardens [[x0, z0, x1, z1, y]] (open ground for m_plantas), street_trees [[x, y, z]]
+  (plaza tree pits), wall_climbers [[x0, y_top, z0, x1, z1]] (walls for bougainvillea), calle (levels).
 Everything is authored in WEB coordinates (x east, y up, z south)."""
 import math
 import random
@@ -18,16 +20,6 @@ import numpy as np
 from mathutils import Vector
 import lib
 from lib import V, PI, material
-
-RNG = random.Random(2718)
-
-
-def rr(a, b):
-    return RNG.uniform(a, b)
-
-
-def rc(seq):
-    return seq[RNG.randrange(len(seq))]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -435,10 +427,13 @@ def _asphalt_main(nb):
         c = nb.mix(nb.math(mk2, 0.7, 'MULTIPLY'), c, '#252526')
         c = nb.mix(mk, c, _asphalt_base(nb, tone))
     # cracks: voronoi edges where a low-frequency noise says the surface is tired
-    cr = nb.voronoi(nb.math_v(p, (1.0, 1.0, 1.0), 'MULTIPLY'), 1.6, 1.0, feature='DISTANCE_TO_EDGE')
-    crm = nb.maprange(cr, 0.012, 0.0)
-    tired = nb.maprange(nb.noise(p, 0.35, 2), 0.52, 0.62)
-    c = nb.mix(mul(nb, crm, tired, 0.85), c, '#1f1f20')
+    n1 = nb.math(nb.noise(p, 2.5, 3), 0.2, 'MULTIPLY')
+    n2 = nb.math(nb.noise(nb.math_v(p, (1.37, 1.37, 1.37), 'MULTIPLY'), 2.5, 3), 0.2, 'MULTIPLY')
+    pd = nb.math_v(p, nb.comb(n1, n2, 0.0), 'ADD')        # wobble the cells: irregular crack lines
+    cr = nb.voronoi(pd, 2.2, 1.0, feature='DISTANCE_TO_EDGE')
+    crm = nb.maprange(cr, 0.008, 0.0)
+    tired = nb.maprange(nb.noise(p, 0.3, 2), 0.6, 0.68)
+    c = nb.mix(mul(nb, crm, tired, 0.8), c, '#1f1f20')
     lc = nb.maprange(nb.noise(nb.math_v(p, (0.15, 6.0, 1.0), 'MULTIPLY'), 3.0, 4, 0.7), 0.495, 0.505)
     lc = mul(nb, nb.math(1.0, nb.math(nb.math(lc, 0.5, 'SUBTRACT'), 2.0, 'MULTIPLY'), 'SUBTRACT'),
              band(nb, Z, 22.1, 22.5, 0.05))
@@ -574,10 +569,11 @@ def _car_paint(nb, pos=None, col=CAR_COL, sgn=1.0):
     ff = mul(nb, band(nb, rf, 0.082, 0.088, 0.002), nb.maprange(lz, 0.75, 0.8))
     c = nb.mix(clamp01(nb, add(nb, sm, bon, bons, tg, tgb, ff)), c, seam)
     # black lower bumper parts / grille / plate recess
-    gr = _bm3(nb, lx, ly, az, 1.94, 2.2, 0.33, 0.52, -0.01, 0.52)
+    gr = add(nb, _bm3(nb, lx, ly, az, 1.95, 2.2, 0.47, 0.555, -0.01, 0.40),
+             _bm3(nb, lx, ly, az, 1.93, 2.2, 0.27, 0.335, -0.01, 0.58))
     hc = nb.voronoi(p, 90.0, 0.2)
     gcol = nb.mix(nb.maprange(hc, 0.0, 0.3), '#4a4d51', '#0f1012')
-    c = nb.mix(gr, c, gcol)
+    c = nb.mix(clamp01(nb, gr), c, gcol)
     low = add(nb, _bm3(nb, lx, ly, az, 1.86, 2.2, 0.0, 0.30, -0.01, 1.0), _bm3(nb, lx, ly, az, -2.2, -1.9, 0.0, 0.37, -0.01, 1.0))
     c = nb.mix(clamp01(nb, low), c, '#1c1d1f')
     # headlights (clear lens, chrome reflector, dark projector ring)
@@ -808,9 +804,6 @@ def curbs(vado):
             objs.append(lib.box(b - a, t - (SY - 0.03), z1 - z0, mat, (a + b) / 2, SY - 0.03, (z0 + z1) / 2,
                                 name='ent_bordillo', bevel=0.012, seg=1, dens=0.5))
         x += L
-    # vado transition pieces (sloped top) are approximated by the lowered pieces + wedges
-    for xe, s in ((V0, -1), (V1, 1)):
-        pass
     near = lib.join(objs, 'ent_bordillos')
     mid = Acc('ent_bordillos_lejos', dens=0.2, share=True)
     for (a, b) in ((BLK_X0, -16.0), (16.0, BLK_X1)):
@@ -820,7 +813,6 @@ def curbs(vado):
             xb = a + (b - a) * (i + 1) / n - 0.004
             for (z0, z1) in ((CB_Z0, CB_Z1), (FC_Z0, FC_Z1)):
                 mid.box(xa, xb, SY - 0.03, CURB_Y, z0, z1, M['bord'], skip=('-y',))
-    # yellow no-parking paint on the curb by the containers' corner (x 12.9 .. 14.2)
     mid.done(bevel=0.01, seg=1)
     return near
 
@@ -1364,9 +1356,12 @@ def _lawn(nb, c0='#4d6b2c', c1='#7e9a46', dry=0.3):
     return nb.mix(nb.maprange(nb.noise(p, 0.35, 3), 0.55, 0.7, 0.0, dry), c, '#a59660')
 
 
-def _soil(nb, c='#5a4636'):
+def _soil(nb, c='#74604b'):
+    """garden soil: reddish-brown with drier light patches, darker damp spots and grit."""
     p = nb.pos()
-    c1 = nb.mix(nb.maprange(nb.noise(p, 2.0, 4), 0.3, 0.7), sh(c, 0.8), sh(c, 1.15))
+    c1 = nb.mix(nb.maprange(nb.noise(p, 2.0, 4), 0.3, 0.7), sh(c, 0.8), sh(c, 1.12))
+    c1 = nb.mix(nb.maprange(nb.noise(p, 0.45, 3), 0.55, 0.72, 0.0, 0.55), c1, '#9b8a6f')
+    c1 = nb.mix(nb.maprange(nb.noise(p, 0.8, 3, 0.6), 0.62, 0.75, 0.0, 0.45), c1, sh(c, 0.62))
     return nb.mix(nb.maprange(nb.noise(p, 30.0, 3), 0.6, 0.7, 0.0, 0.5), c1, '#8d8170')
 
 
@@ -1398,7 +1393,7 @@ def _far_facade(nb, c, shop=False):
     cell = nb.comb(nb.math(nb.math(u, 1 / 3.1, 'MULTIPLY'), 0.0, 'FLOOR'),
                    nb.math(nb.math(v, 1 / 3.0, 'MULTIPLY'), 0.0, 'FLOOR'), 0.0)
     wn = nb.node('ShaderNodeTexWhiteNoise', noise_dimensions='3D')
-    nb.set(wn.inputs['Vector'], nb.math_v(cell, p, 'ADD') if False else cell)
+    nb.set(wn.inputs['Vector'], cell)
     r = wn.outputs['Value']
     wc = nb.mix(nb.maprange(r, 0.55, 0.56), '#2d3237', '#4a3a2e')
     wc = nb.mix(nb.maprange(r, 0.8, 0.81), wc, '#d8d2c4')
@@ -1806,7 +1801,7 @@ def hip_roof(acc, x0, x1, z0, z1, ye, ov, pitch, tm, wall):
             dist = abs((x - p0[0]) * (-ez) + (z - p0[1]) * ex)
             uvs.append((u, dist * sl))
         nn = (-ez, 1.0 / max(pitch, 0.1), ex)
-        acc.poly(pts, tm, uvs=uvs, n=(nn[0], 1.0, nn[2]) if True else None)
+        acc.poly(pts, tm, uvs=uvs, n=(nn[0], 1.0, nn[2]))
     if w >= d:
         face('S', [r1, r0])
         face('N', [r0, r1])
@@ -1815,7 +1810,7 @@ def hip_roof(acc, x0, x1, z0, z1, ye, ov, pitch, tm, wall):
     else:
         face('S', [r1])
         face('N', [r0])
-        face('E', [r0, r1][::-1] if False else [r0, r1])
+        face('E', [r0, r1])
         face('W', [r1, r0])
     # soffit + fascia
     for (p, q, nn) in (((a0, b1), (a1, b1), (0, 0, 1)), ((a1, b0), (a0, b0), (0, 0, -1)),
@@ -1949,7 +1944,7 @@ CLIMB = []
 # =============================================================================================
 def garden(acc, x0, z0, x1, z1, y, mat, note=True, holes=()):
     ground(acc, x0, z0, x1, z1, y, M[mat], holes)
-    if note and mat in ('cesped', 'cesped_seco', 'tierra', 'picon'):
+    if note and mat in ('cesped', 'cesped_seco', 'tierra', 'picon') and min(x1 - x0, z1 - z0) >= 1.4:
         GARDENS.append([round(x0, 2), round(z0, 2), round(x1, 2), round(z1, 2), round(y, 3)])
 
 
@@ -1986,8 +1981,7 @@ def nb_east1(A, D):
     for (a, b) in ((8.6, 12.1), (13.6, 14.0), (17.1, 17.5)):
         A.box(a, b, yg - 0.05, yw, zf0, zf1, ms, skip=('-y', '+y', '-x') if a == 8.6 else ('-y', '+y'), v0=SWY)
         A.box(a - (0 if a == 8.6 else 0.02), b + 0.02, yw, yw + 0.05, zf0 - 0.025, zf1 + 0.025, M['alb'])
-    if True:
-        A.poly([(8.6, 2.66, zf0), (8.6, 2.66, zf1), (8.6, yw, zf1), (8.6, yw, zf0)], ms, n=(-1, 0, 0))
+    A.poly([(8.6, 2.66, zf0), (8.6, 2.66, zf1), (8.6, yw, zf1), (8.6, yw, zf0)], ms, n=(-1, 0, 0))
     for (a, b) in ((12.1, 12.35), (13.35, 13.6), (14.0, 14.25), (16.85, 17.1)):
         A.box(a, b, yg - 0.05, 3.15, zf0 - 0.03, zf1 + 0.03, ms, skip=('-y', '+y'), v0=SWY)
         A.box(a - 0.03, b + 0.03, 3.15, 3.21, zf0 - 0.06, zf1 + 0.06, M['alb'])
@@ -2724,7 +2718,7 @@ def town():
     tacc.done()
 
 
-def far_house(acc, rng, x0, x1, z0, z1, yg, floors, front, parapet=True, col=None, hside=(True, True), nb=None):
+def far_house(acc, rng, x0, x1, z0, z1, yg, floors, front, parapet=True, col=None, nb=None):
     """box house: walls with the window-band material (UV v from the ground floor), roof deck with
     a parapet ring; nb=(h_left, h_right) heights of row neighbours -> only exposed side strips."""
     col = col or rng.choice(FAR_COLS)
@@ -2910,7 +2904,6 @@ def _fields(nb):
 # =============================================================================================
 def build():
     lib.seed(91)
-    RNG.seed(2718)
     M.clear()
     del GARDENS[:], CLIMB[:], STREET_TREES[:]
     make_mats()

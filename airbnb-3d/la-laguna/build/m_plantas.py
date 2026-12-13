@@ -27,7 +27,7 @@ from lib import PI, material
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEX = os.path.join(HERE, 'tex', 'hojas.png')
-TEX_VER = 'veg-tex-4'
+TEX_VER = 'veg-tex-5'
 TS = 2048                     # texture size
 CS = 512                      # cell size
 RNG = random.Random(5150)
@@ -83,7 +83,7 @@ def _lerp(a, b, t):
     return a + (b - a) * t
 
 
-def _bark_scales(n, rnd, nc, nr, aspect, c_scale, c_light, c_crev, c_fib, knob=0.82, fib=0.5, tone=0.12):
+def _bark_scales(n, rnd, nc, nr, aspect, c_scale, c_light, c_crev, c_fib, knob=0.82, fib=0.5, tone=0.12, m=1):
     """tileable trunk bark: staggered lattice of leaf-base scales (knobs lit from above), dark crevices
     and fibre. Rows of the image are up the trunk (row 0 = top)."""
     y, x = np.mgrid[0:n, 0:n] / n
@@ -91,7 +91,8 @@ def _bark_scales(n, rnd, nc, nr, aspect, c_scale, c_light, c_crev, c_fib, knob=0
     y = y + 0.012 * _pnoise(n, 2.2, rnd)
     rv = y * nr
     row = np.floor(rv)
-    cu = x * nc + 0.5 * (row % 2)
+    rj = np.sin(row * 4.17 + 1.3) * 0.12
+    cu = x * nc + (row * m / nr) % 1.0 + rj
     col_ = np.floor(cu) % nc
     fu = (cu % 1.0) - 0.5
     fv = (rv % 1.0) - 0.5
@@ -448,10 +449,10 @@ def make_texture(path=TEX):
 
     def opaque(rgb):
         return np.concatenate([rgb, np.full(rgb.shape[:2] + (1,), 255.0)], 2)
-    put('bark_palm', opaque(_bark_scales(CS, rs, 8, 4, 0.9, _hex('#7e7466'), _hex('#b2a894'), _hex('#3e352d'),
-                                         _hex('#7a6650'), knob=0.97, fib=0.75, tone=0.16)))
-    put('bark_cycas', opaque(_bark_scales(CS, rs, 10, 6, 0.7, _hex('#5e4c37'), _hex('#8f7a58'), _hex('#33281d'),
-                                          _hex('#a08a64'), knob=1.0, fib=0.8, tone=0.18)))
+    put('bark_palm', opaque(_bark_scales(CS, rs, 8, 4, 0.85, _hex('#80766a'), _hex('#aea592'), _hex('#4a4037'),
+                                         _hex('#80705a'), knob=1.0, fib=0.8, tone=0.2, m=1)))
+    put('bark_cycas', opaque(_bark_scales(CS, rs, 10, 6, 0.7, _hex('#5e4c37'), _hex('#8f7a58'), _hex('#3a2e22'),
+                                          _hex('#a08a64'), knob=1.02, fib=0.8, tone=0.2, m=2)))
     put('bark_grey', opaque(_bark_grey(CS, rs)))
 
     def arr(im):
@@ -943,7 +944,11 @@ def frond(acc, base, yaw, pitch, L, droop, P, rnd_tint=1.0, dead=False, mi=0, ch
     lw = P['lw']
     wind_i = w0 + (1 - w0) * si
     cb, ct = (lin(P['c_dead0']), lin(P['c_dead1'])) if dead else (lin(P['c_base']), lin(P['c_tip']))
-    if P['segs'] == 2:
+    if P['segs'] == 0:
+        us = np.array([0.0, 0.0, 1.0])
+        ws = np.array([-0.5, 0.5, 0.0])
+        faces = np.array([[0, 1, 2, 2]])
+    elif P['segs'] == 2:
         us = np.array([0.0, 0.3, 0.3, 0.68, 0.68, 1.0])
         ws = np.array([0.0, -0.5, 0.5, -0.42, 0.42, 0.0])
         faces = np.array([[0, 1, 2, 2], [1, 3, 4, 2], [3, 5, 4, 4]])
@@ -986,11 +991,11 @@ PALM = dict(kind='palm', L=1.25, pet=0.2, pairs=46, ll=0.3, lw=0.023, alpha=(0.9
             segs=1, rachis_r=0.014, wind0=0.32, roll=0.35, lat=0.06,
             c_base='#4e6a2a', c_tip='#94a24e', c_rachis='#8a8a50', c_dead0='#7a5c34', c_dead1='#a88a5c',
             c_dead_rachis='#6e5636', brown_tips=0.06)
-PALM_TALL = dict(PALM, L=2.3, pairs=40, ll=0.42, lw=0.024, alpha=(1.0, 0.55), vang=0.55, ldroop=0.18, segs=1,
+PALM_TALL = dict(PALM, L=2.3, pairs=44, ll=0.42, lw=0.03, alpha=(1.0, 0.55), vang=0.5, ldroop=0.18, segs=0,
                  rachis_r=0.03, roll=0.2, c_base='#3f5a26', c_tip='#7d8c46', brown_tips=0.1)
-CYCAS = dict(kind='cycas', L=1.05, pet=0.16, pairs=50, ll=0.17, lw=0.011, alpha=(1.12, 0.8), vang=0.3,
-             ldroop=0.03, segs=1, rachis_r=0.009, wind0=0.12, roll=0.1, lat=0.03,
-             c_base='#213d17', c_tip='#3f6a28', c_rachis='#4a5a2c', c_dead0='#6a5a2c', c_dead1='#9a8650',
+CYCAS = dict(kind='cycas', L=1.05, pet=0.16, pairs=56, ll=0.17, lw=0.011, alpha=(1.12, 0.8), vang=0.3,
+             ldroop=0.03, segs=0, rachis_r=0.009, wind0=0.12, roll=0.1, lat=0.03,
+             c_base='#27461b', c_tip='#4a7a30', c_rachis='#4a5a2c', c_dead0='#6a5a2c', c_dead1='#9a8650',
              c_dead_rachis='#5a4a2a', brown_tips=0.04)
 
 
@@ -1020,7 +1025,7 @@ def palm(acc, x, z, trunks, Pp=PALM, nf=(15, 19), tall=False, dead=2, name=''):
         hb = 0.42 if tall else 0.3
         ax = nrm(P[-1] - P[-2])
         bp = np.array([top - ax * hb * 0.9 + ax * hb * f for f in np.linspace(0, 1, 6)])
-        br = r * np.array([0.92, 1.12, 1.28, 1.25, 1.02, 0.5]) * (1.15 if tall else 1.0)
+        br = r * np.array([0.95, 1.05, 1.13, 1.08, 0.85, 0.4]) * (1.15 if tall else 1.0)
         cb = np.array([lin('#6e6456'), lin('#6a5a3e'), lin('#70603c'), lin('#6e6a3a'), lin('#5f6c34'), lin('#5f7034')])
         tube(acc, bp, br, 10, cb, 0.22 + 0.05 * np.linspace(0, 1, 6), cap=True)
         # fronds
@@ -1032,8 +1037,8 @@ def palm(acc, x, z, trunks, Pp=PALM, nf=(15, 19), tall=False, dead=2, name=''):
             age = i / (N - 1)
             yaw = y0 + i * 2.39996 + RNG.uniform(-0.2, 0.2)
             if age < 0.15:
-                pitch = RNG.uniform(0.9, 1.15)
-                droop = RNG.uniform(0.35, 0.6)
+                pitch = RNG.uniform(0.85, 1.02)
+                droop = RNG.uniform(0.4, 0.65)
                 L = Ls * RNG.uniform(0.75, 0.9)
             else:
                 pitch = 0.78 - 1.1 * age + RNG.uniform(-0.12, 0.12)
@@ -1400,12 +1405,13 @@ def drape(acc, axis, c, a0, a1, ytop, half, sides=((1, 0.9),), mound=0.35, cells
 
     def On(s):
         return np.array([s, 0, 0.0]) if axis == 'z' else np.array([0, 0, s])
-    n_top = int(L * 9 * density)
+    n_top = int(L * 15 * density)
     for i in range(n_top):
         al = a0 + RNG.uniform(0, 1) * L
         prof = math.sin(PI * (al - a0) / L) ** 0.4
         off = RNG.uniform(-half - 0.1, half + 0.1)
-        y = ytop + 0.04 + RNG.uniform(0.02, mound) * prof
+        bump = 0.6 + 0.4 * math.sin(al * 2.3 + c) * math.sin(al * 0.9 + 1.7)
+        y = ytop + 0.04 + RNG.uniform(0.02, mound) * prof * bump
         nv = nrm(UP + rand_dir() * 0.8 + On(np.sign(off)) * 0.4)
         upv = nrm(On(np.sign(off) if off != 0 else 1) + rand_dir() * 0.6 + UP * 0.2)
         card(acc, P(al, off, y), nv, upv, 0.42, 0.42, cells[RNG.randrange(len(cells))], 0.3, 0.85,
@@ -1431,10 +1437,16 @@ def drape(acc, axis, c, a0, a1, ytop, half, sides=((1, 0.9),), mound=0.35, cells
     # woody stems along the top + core mass
     pts = np.array([P(a0 + L * f, RNG.uniform(-0.05, 0.05), ytop + 0.07 + 0.05 * math.sin(PI * f)) for f in np.linspace(0, 1, 7)])
     tube(acc, pts, np.full(7, 0.018), 4, lin('#5a4a38'), 0.2, smooth=False)
-    cc = P((a0 + a1) / 2, 0.0, ytop + 0.05 + mound * 0.35)
-    R = np.array([half + 0.05, mound * 0.4, L * 0.46]) if axis == 'z' else np.array([L * 0.46, mound * 0.4, half + 0.05])
-    ellipsoid(acc, cc, R, lambda v: lin('#2a3a1c') * RNG.uniform(0.85, 1.15), 0.25, seg=10, rings=4,
-              flat_bottom=ytop + 0.065)
+    nb = max(1, int(L / 0.55))
+    for i in range(nb):
+        al = a0 + L * (i + 0.5) / nb + RNG.uniform(-0.1, 0.1)
+        prof = math.sin(PI * (al - a0) / L) ** 0.4
+        hh = mound * 0.3 * prof * RNG.uniform(0.7, 1.1)
+        ll = L / nb * 0.55
+        cc = P(al, RNG.uniform(-0.03, 0.03), ytop + 0.06 + hh * 0.5)
+        R = np.array([half * 0.9, hh * 0.6 + 0.03, ll]) if axis == 'z' else np.array([ll, hh * 0.6 + 0.03, half * 0.9])
+        ellipsoid(acc, cc, R, lambda v: lin('#24341a') * RNG.uniform(0.85, 1.15), 0.25, seg=8, rings=4,
+                  jitter=0.15, flat_bottom=ytop + 0.065)
 
 
 def climber(acc, x0, z0, x1, z1, gy, top, cells, axis_off):
@@ -1509,11 +1521,19 @@ def grass(acc):
     xs = [p[0] for p in poly]
     zs = [p[1] for p in poly]
     k = 0
-    while k < 240:
+    while k < 14:
         x, z = RNG.uniform(min(xs), max(xs)), RNG.uniform(min(zs), max(zs))
         if in_poly(x, z, poly):
-            pts.append((x, z, RNG.uniform(0.6, 1.0)))
+            for j in range(RNG.randint(3, 7)):
+                pts.append((x + RNG.gauss(0, 0.12), z + RNG.gauss(0, 0.12), RNG.uniform(0.6, 0.95)))
             k += 1
+    # around the bench legs and along the bottom of the steps
+    for (bx, bz, w, d) in ((-1.0, 18.72, 1.7, 0.5), (-3.2, 12.6, 1.7, 0.5)):
+        for j in range(26):
+            pts.append((bx + RNG.uniform(-w / 2, w / 2), bz + RNG.choice((-1, 1)) * RNG.uniform(0.25, 0.4),
+                        RNG.uniform(0.8, 1.2)))
+    for j in range(30):
+        pts.append((2.48 + RNG.uniform(0.0, 0.1), RNG.uniform(16.0, 19.3), RNG.uniform(0.9, 1.3)))
     for (x, z, s) in pts:
         if not in_poly(x, z, poly):
             continue
