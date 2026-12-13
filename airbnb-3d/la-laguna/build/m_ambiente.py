@@ -32,7 +32,7 @@ Panorama (sky + distant landscape, built and deleted inside panorama(), ~1.6 M t
   so the web-fogged edge of the context melts into the panorama from any camera height.
   Camera-only extras: sun / moon disc + halo, stars, a cloud deck (scattered cumulus by day, stretched
   pink-lit streaks at golden hour).
-  Web mapping (index_v3 eq()): u = atan2(z, x)/2pi + .5 (u .25 = north, .5 = east), v = asin(y)/pi + .5,
+  Web mapping (index.html eq()): u = atan2(z, x)/2pi + .5 (u .25 = north, .5 = east), v = asin(y)/pi + .5,
   NOTES['pano_yaw'] = 0.
 """
 import bpy
@@ -1176,7 +1176,7 @@ STAR_L = 1.2        # peak star radiance (camera rays only)
 
 
 def panorama(mood, path, q):
-    """Equirectangular sky + distant landscape for the web sky sphere (yaw 0 = index_v3 eq())."""
+    """Equirectangular sky + distant landscape for the web sky sphere (yaw 0 = index.html eq())."""
     t0 = time.time()
     sc = bpy.context.scene
     mood = setup(mood)
